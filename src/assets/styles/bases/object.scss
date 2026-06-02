@@ -1,0 +1,27 @@
+// object fit
+@each $value in contain, cover, fill, none, scale-down {
+  .object-#{$value} {
+    object-fit: #{$value};
+  }
+}
+
+// object position
+@each $value in top, right, bottom, left {
+  .object-position-#{$value} {
+    object-position: #{$value};
+  }
+}
+
+// opacity
+@for $i from 0 through 1 {
+  .opacity-#{$i} {
+    opacity: $i;
+  }
+}
+
+// cursor
+@each $value in auto, default, pointer, move, grab, grabbing, alias, not-allowed, zoom-in, zoom-out {
+  .cursor-#{$value} {
+    cursor: $value;
+  }
+}

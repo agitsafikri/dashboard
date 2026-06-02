@@ -1,0 +1,13 @@
+@use 'sass:map';
+@use '../bases/color.scss';
+
+.card {
+  border: 1px solid map.get(color.$colors, neutral, 600);
+  border-radius: 8px;
+  padding: 1rem;
+  background-color: map.get(color.$colors, 'white', base);
+
+  // @media screen and (max-width: 480px) {
+  //   max-width: 100%;
+  // }
+}

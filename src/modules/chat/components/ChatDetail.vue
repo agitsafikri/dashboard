@@ -1,0 +1,790 @@
+<script setup lang="ts">
+import { ref, watch, nextTick, computed } from 'vue';
+import { useRouter } from 'vue-router';
+import { useAuthStore } from '~/modules/auth/stores/authStore';
+import { useChatStore } from '~/modules/chat/store/chatStore';
+
+// Components
+import Dropdown from '~/modules/chat/components/Dropdown.vue';
+import InputCustom from '~/components/common/InputCustom.vue';
+import Modal from '~/components/common/Modal.vue';
+import ButtonCustom from '~/components/common/ButtonCustom.vue';
+
+// Icons
+import textBoxOutline from 'icons/TextBoxOutline.vue';
+import paperclip from 'icons/Paperclip.vue';
+import chatPlusOutline from 'icons/ChatPlusOutline.vue';
+import sendVariantOutline from 'icons/SendVariantOutline.vue';
+import cartPlus from 'icons/CartPlus.vue';
+import chatProcessingOutline from 'icons/ChatProcessingOutline.vue';
+import informationOutline from 'icons/InformationOutline.vue';
+import chevronLeft from 'icons/ChevronLeft.vue';
+
+const props = withDefaults(
+  defineProps<{
+    chat: any;
+    statusOptions: any[];
+    activeTab: 'assigned' | 'unassigned';
+    isLoading?: boolean;
+  }>(),
+  {
+    isLoading: false,
+  }
+);
+
+const emit = defineEmits<{
+  (e: 'takeover'): void;
+  (e: 'update:activeTab', tab: 'assigned' | 'unassigned'): void;
+  (e: 'back'): void;
+  (e: 'send-message', text: string, file: File | null): void;
+  (e: 'load-more'): void;
+  (e: 'search', keyword: string): void;
+  (e: 'update-chat', data: any): void;
+}>();
+
+const router = useRouter();
+const chatStore = useChatStore();
+const authStore = useAuthStore();
+
+// STATE
+const messageText = ref('');
+const chatContainer = ref<HTMLElement | null>(null);
+const previousScrollHeight = ref(0);
+const showFilterModal = ref(false);
+const searchQuery = ref('');
+const templateList = ref<any[]>([]);
+const templateSearchQuery = ref('');
+const isLoadingTemplates = ref(false);
+const isGeneratingTemplate = ref(false);
+const historyPagination = ref({
+  page: 1,
+  limit: 10,
+  totalPages: 1,
+  isLoading: false,
+});
+// STATE UPLOAD FILE
+const selectedFile = ref<File | null>(null);
+const previewUrl = ref<string | null>(null);
+const fileInputRef = ref<HTMLInputElement | null>(null);
+let searchTimeout: any = null;
+
+const triggerFileInput = () => {
+  fileInputRef.value?.click();
+};
+
+const handleFileSelect = (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  if (target.files && target.files.length > 0) {
+    const file = target.files[0];
+    selectedFile.value = file;
+
+    if (file.type.startsWith('image/')) {
+      previewUrl.value = URL.createObjectURL(file);
+    } else {
+      previewUrl.value = null;
+    }
+  }
+  if (target) target.value = '';
+};
+
+const removeFile = () => {
+  selectedFile.value = null;
+  if (previewUrl.value) {
+    URL.revokeObjectURL(previewUrl.value);
+    previewUrl.value = null;
+  }
+};
+
+// SCROLL
+const scrollToBottom = () => {
+  if (chatContainer.value) {
+    chatContainer.value.scrollTop = chatContainer.value.scrollHeight;
+  }
+};
+
+const handleScroll = (e: Event) => {
+  const target = e.target as HTMLElement;
+  if (target.scrollTop === 0) {
+    previousScrollHeight.value = target.scrollHeight;
+    emit('load-more');
+  }
+};
+
+// Watcher History untuk Infinite Scroll
+watch(
+  () => props.chat?.history,
+  async (newHistory, oldHistory) => {
+    await nextTick();
+    if (!chatContainer.value) return;
+
+    if (previousScrollHeight.value > 0) {
+      const heightDifference =
+        chatContainer.value.scrollHeight - previousScrollHeight.value;
+      chatContainer.value.scrollTop = heightDifference;
+      previousScrollHeight.value = 0;
+    } else if (
+      newHistory &&
+      oldHistory &&
+      newHistory.length > oldHistory.length
+    ) {
+      scrollToBottom();
+    }
+  },
+  { deep: true }
+);
+
+// ACTION HANDLERS
+const handleSendClick = () => {
+  if (!messageText.value.trim() && !selectedFile.value) return;
+  emit('send-message', messageText.value, selectedFile.value);
+  messageText.value = '';
+  removeFile();
+};
+
+const goToAddOrder = () => {
+  if (!props.chat) return;
+
+  router.push({
+    name: 'tambah-pesanan',
+    query: {
+      name: props.chat.name,
+      phone: props.chat.phone,
+    },
+  });
+};
+
+// QUICK CHAT / TEMPLATE
+const fetchTemplates = async (isLoadMore = false) => {
+  if (!isLoadMore) {
+    isLoadingTemplates.value = true;
+    historyPagination.value.page = 1;
+  } else {
+    historyPagination.value.isLoading = true;
+  }
+
+  try {
+    const res = await chatStore.quickChat(
+      historyPagination.value.page,
+      historyPagination.value.limit
+    );
+
+    if (res.success) {
+      const newTemplates = res.data.content || [];
+      historyPagination.value.totalPages = res.data.totalPages || 1;
+
+      if (isLoadMore) {
+        templateList.value.push(...newTemplates);
+      } else {
+        templateList.value = newTemplates;
+      }
+    }
+  } catch (error) {
+    console.error('Gagal ambil template:', error);
+  } finally {
+    isLoadingTemplates.value = false;
+    historyPagination.value.isLoading = false;
+  }
+};
+
+const handleQuickChat = async () => {
+  showFilterModal.value = true;
+  if (!props.chat?.id) return;
+
+  templateSearchQuery.value = '';
+  await fetchTemplates();
+};
+
+const handleTemplateScroll = async (e: Event) => {
+  const target = e.target as HTMLElement;
+  if (target.scrollTop + target.clientHeight >= target.scrollHeight - 10) {
+    if (
+      historyPagination.value.page < historyPagination.value.totalPages &&
+      !historyPagination.value.isLoading
+    ) {
+      historyPagination.value.page++;
+      await fetchTemplates(true);
+    }
+  }
+};
+
+const handleSelectTemplate = async (template: any) => {
+  if (!props.chat?.id) return;
+
+  isGeneratingTemplate.value = true;
+
+  try {
+    const res = await chatStore.generateQuickChatMessage({
+      conversationId: String(props.chat.id),
+      templateId: String(template.id),
+    });
+
+    if (res.success) {
+      messageText.value = res.data.message;
+      showFilterModal.value = false;
+    } else {
+      console.error('Gagal generate template:', res.message);
+    }
+  } catch (error) {
+    console.error('Error generate template:', error);
+  } finally {
+    isGeneratingTemplate.value = false;
+  }
+};
+
+const filteredTemplates = computed(() => {
+  if (!templateSearchQuery.value) return templateList.value;
+  return templateList.value.filter((t) =>
+    t.namaTemplate
+      .toLowerCase()
+      .includes(templateSearchQuery.value.toLowerCase())
+  );
+});
+
+// SEARCH CHAT
+const triggerSearch = () => {
+  emit('search', searchQuery.value);
+};
+
+// Debounce Watcher (2 Detik)
+watch(searchQuery, () => {
+  if (searchTimeout) clearTimeout(searchTimeout);
+
+  searchTimeout = setTimeout(() => {
+    triggerSearch();
+  }, 1000);
+});
+
+// Manual Search (Enter)
+const handleManualSearch = () => {
+  if (searchTimeout) clearTimeout(searchTimeout);
+  triggerSearch();
+};
+
+onUnmounted(() => {
+  if (searchTimeout) clearTimeout(searchTimeout);
+});
+
+// SELECT ORDER
+const handleSelectOrder = async (orderItem: any) => {
+  if (!props.chat?.id) return;
+
+  try {
+    const res = await chatStore.selectOrder({
+      conversationId: String(props.chat.id),
+      orderId: String(orderItem.id),
+    });
+
+    if (res.success) {
+      const detailRes = await chatStore.fetchConversationDetail(
+        String(props.chat.id)
+      );
+      if (detailRes.success && detailRes.data) {
+        (props.chat as any).selectedOrder = detailRes.data.selectedOrder;
+      }
+
+      props.statusOptions.forEach((o) => {
+        o.isSelected = o.id === orderItem.id;
+      });
+    } else {
+      console.error('Gagal memilih order:', res.message);
+    }
+  } catch (error) {
+    console.error('Error system:', error);
+  }
+};
+
+watch(
+  () => props.chat?.id,
+  async (newId, oldId) => {
+    if (newId !== oldId) {
+      searchQuery.value = '';
+      if (searchTimeout) clearTimeout(searchTimeout);
+
+      previousScrollHeight.value = 0;
+      messageText.value = '';
+
+      await nextTick();
+      scrollToBottom();
+    }
+  },
+  { immediate: true }
+);
+
+// TAKE OVER BUTTON
+const canTakeover = computed(() => {
+  if (!props.chat) return false;
+
+  const chatData = props.chat as any;
+  const isNotClosed = props.chat.status !== 'closed';
+  const currentUser = authStore.user?.username || '';
+  const handledBy = chatData.handledBy;
+
+  if (props.activeTab === 'unassigned') {
+    return isNotClosed;
+  }
+
+  if (!handledBy) return false;
+
+  const isNotHandledByMe = handledBy !== currentUser;
+
+  return isNotClosed && isNotHandledByMe;
+});
+
+const showDateDivider = (rawIndex: number | string) => {
+  const index = Number(rawIndex);
+
+  if (!props.chat?.history) return false;
+  if (index === 0) return true;
+
+  const currentMsg = props.chat.history[index];
+  const prevMsg = props.chat.history[index - 1];
+
+  return currentMsg.date !== prevMsg.date;
+};
+
+const formatChatDate = (dateString: string) => {
+  if (!dateString) return '';
+  const msgDate = new Date(dateString);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+
+  if (msgDate.toDateString() === today.toDateString()) return 'Hari ini';
+  if (msgDate.toDateString() === yesterday.toDateString()) return 'Kemarin';
+
+  const d = msgDate.getDate().toString().padStart(2, '0');
+  const m = (msgDate.getMonth() + 1).toString().padStart(2, '0');
+  const y = msgDate.getFullYear();
+
+  return `${d}/${m}/${y}`;
+};
+</script>
+
+<template>
+  <div class="w-p-100 h-p-100 d-flex flex-direction-column">
+    <div class="d-flex flex-direction-column h-p-100">
+      <!-- HEADER -->
+      <div class="d-flex align-items-center neutral-200-bg">
+        <chevronLeft
+          @click="emit('back')"
+          class="cursor-pointer primary show-on-mobile-only"
+          style="width: 32px; height: 32px" />
+        <div
+          class="d-flex justify-content-space-between align-items-center p-10 w-p-100">
+          <div class="d-flex flex-direction-column gap-5">
+            <div class="d-flex flex-direction-column gap-5">
+              <div class="d-flex align-items-center gap-10">
+                <p class="fw-bold fz-px-18 primary m-0">{{ chat?.name }}</p>
+
+                <Badge :variant="chat.status" />
+              </div>
+
+              <div class="d-flex align-items-center gap-10 fz-px-12">
+                <span>{{ chat?.phone }}</span>
+                <span
+                  v-if="chat?.handledBy"
+                  class="d-flex align-items-center gap-5">
+                  •
+                  <span class="fw-bold primary">👤 {{ chat?.handledBy }}</span>
+                </span>
+              </div>
+            </div>
+
+            <div v-if="chat?.selectedOrder && chat?.selectedOrder !== ''">
+              <div class="d-flex flex-direction-column">
+                <span class="fw-bold fz-px-14 primary">
+                  {{ chat.selectedOrder }}
+                </span>
+              </div>
+            </div>
+
+            <p v-else class="fw-bold fz-px-12 danger m-0 mt-5">
+              Belum ada produk dipilih
+            </p>
+          </div>
+
+          <div class="d-flex align-items-center gap-20">
+            <InputCustom
+              placeholder="Cari pesan..."
+              class="w-300 hide-on-mobile"
+              v-model="searchQuery"
+              @keyup.enter="handleManualSearch" />
+            <cartPlus @click="goToAddOrder" class="cursor-pointer primary" />
+            <Dropdown
+              v-if="statusOptions.length !== 0"
+              :items="statusOptions"
+              @select="handleSelectOrder">
+              <textBoxOutline class="cursor-pointer primary" />
+            </Dropdown>
+          </div>
+        </div>
+      </div>
+
+      <div
+        ref="chatContainer"
+        class="flex-grow-1 white-bg overflow-y-auto p-20 d-flex flex-direction-column gap-20 custom-scrollbar"
+        @scroll="handleScroll">
+        <div
+          v-if="(chat as any).isLoadingMore"
+          class="text-center p-10 neutral-400 fz-px-12">
+          Memuat pesan lama...
+        </div>
+
+        <template v-if="chat?.history && chat.history.length > 0">
+          <template v-for="(msg, index) in chat?.history" :key="msg.id">
+            <div
+              v-if="showDateDivider(index)"
+              class="d-flex justify-content-center m-15-y w-p-100">
+              <span
+                class="fz-px-12 border-1-solid-neutral border-radius-10 p-4-y p-12-x white-bg"
+                style="box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05)">
+                {{ formatChatDate(msg.date) }}
+              </span>
+            </div>
+
+            <div
+              class="d-flex w-p-100 m-5-bottom"
+              :class="
+                msg.isCustomer ? 'justify-content-start' : 'justify-content-end'
+              ">
+              <div
+                class="w-max-p-70 p-12-y p-12-left p-80-right border-radius-10 position-relative"
+                :class="msg.isCustomer ? 'neutral-100-bg' : 'primary-100-bg'">
+                <div
+                  v-if="msg.replyTo"
+                  class="p-8 mb-10 border-radius-4 d-flex flex-direction-column gap-2 cursor-pointer white-bg"
+                  :class="
+                    msg.isCustomer
+                      ? 'border-left-neutral'
+                      : 'border-left-primary'
+                  ">
+                  <span class="fz-px-10 fw-bold primary">
+                    {{
+                      msg.replyTo.isCustomer
+                        ? chat?.name
+                        : msg.replyTo.senderName
+                    }}
+                  </span>
+                  <span class="fz-px-12 neutral-500 text-truncate-line">
+                    {{ msg.replyTo.text }}
+                  </span>
+                </div>
+
+                <p
+                  v-if="msg.type === 'TEXT' || !msg.type"
+                  class="m-10-bottom"
+                  style="white-space: pre-line">
+                  {{ msg.text }}
+                </p>
+
+                <div
+                  v-else-if="msg.type === 'IMAGE'"
+                  class="m-10-bottom d-flex flex-direction-column gap-5">
+                  <img
+                    v-if="msg.mediaLink"
+                    :src="msg.mediaLink"
+                    alt="Gambar terkirim"
+                    class="border-radius-8 w-p-100 object-fit-cover"
+                    style="max-width: 250px; max-height: 250px" />
+                  <p
+                    v-if="msg.text"
+                    class="m-0 fz-px-12"
+                    style="white-space: pre-line">
+                    {{ msg.text }}
+                  </p>
+                </div>
+
+                <div
+                  v-else
+                  class="m-10-bottom d-flex flex-direction-column gap-5">
+                  <a
+                    v-if="msg.mediaLink"
+                    :href="msg.mediaLink"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="d-flex align-items-center gap-10 p-10 border-1-solid-neutral border-radius-4 text-decoration-none"
+                    :class="
+                      msg.isCustomer
+                        ? 'white-bg neutral-900'
+                        : 'white-bg primary'
+                    ">
+                    <paperclip style="width: 20px; height: 20px" />
+
+                    <div class="d-flex flex-direction-column">
+                      <span class="fw-bold fz-px-12">Buka Dokumen</span>
+                      <span class="fz-px-10 neutral-500 text-uppercase">{{
+                        msg.type
+                      }}</span>
+                    </div>
+                  </a>
+                  <p
+                    v-if="msg.text"
+                    class="m-0 fz-px-12"
+                    style="white-space: pre-line">
+                    {{ msg.text }}
+                  </p>
+                </div>
+
+                <div class="d-flex align-items-center gap-10">
+                  <span class="fz-px-12">
+                    {{ msg.time }}
+                  </span>
+                  <span class="fz-px-12">
+                    {{ msg.senderName }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </template>
+        </template>
+        <div
+          v-else-if="!isLoading"
+          class="flex-grow-1 d-flex flex-direction-column justify-content-center align-items-center text-center p-20 m-auto">
+          <chatProcessingOutline
+            class="neutral-900 m-10-bottom"
+            style="width: 56px; height: 56px" />
+
+          <p class="fw-bold fz-px-16 neutral-900 m-0">
+            {{ searchQuery ? 'Pesan tidak ditemukan' : 'Belum ada obrolan' }}
+          </p>
+
+          <p
+            class="fz-px-12 neutral-900 m-5-top text-align-center"
+            style="max-width: 300px">
+            {{
+              searchQuery
+                ? `Tidak ada pesan yang cocok dengan kata kunci "${searchQuery}". Coba gunakan kata kunci lain.`
+                : 'Pesan akan muncul di sini saat pelanggan mulai mengirim pesan atau saat Anda mengambil alih obrolan.'
+            }}
+          </p>
+        </div>
+      </div>
+
+      <div
+        v-if="chat?.status === 'closed'"
+        class="d-flex justify-content-center gap-5 warning-200-bg m-10-x m-5-bottom fz-px-12 p-2 border-radius-10">
+        <informationOutline />
+        Batas waktu terlampaui, chat harus dibuka kembali dengan template.
+      </div>
+
+      <div class="border-1-solid-neutral p-10 white-bg">
+        <div
+          v-if="isLoading"
+          class="d-flex align-items-center justify-content-center h-34 neutral-200-bg border-radius-2">
+          <span class="fz-px-12 neutral-500">Memuat akses...</span>
+        </div>
+
+        <template v-else>
+          <ButtonCustom
+            v-if="canTakeover"
+            color="primary"
+            class="w-p-100 white"
+            @click="emit('takeover')">
+            <span>Takeover chat</span>
+          </ButtonCustom>
+
+          <div
+            v-else-if="activeTab === 'assigned' && chat?.status !== 'closed'"
+            class="d-flex flex-direction-column border-1-solid-neutral border-radius-2 white-bg">
+            <div
+              v-if="selectedFile"
+              class="p-10 border-bottom-1-solid-neutral d-flex align-items-center gap-10">
+              <div class="position-relative">
+                <img
+                  v-if="previewUrl"
+                  :src="previewUrl"
+                  class="border-radius-4 object-fit-cover border-1-solid-neutral"
+                  style="width: 50px; height: 50px" />
+                <div
+                  v-else
+                  class="border-radius-4 neutral-200-bg d-flex align-items-center justify-content-center border-1-solid-neutral"
+                  style="width: 50px; height: 50px">
+                  <paperclip
+                    class="neutral-500"
+                    style="width: 24px; height: 24px" />
+                </div>
+
+                <div
+                  @click="removeFile"
+                  class="position-absolute danger-bg white border-radius-50 d-flex align-items-center justify-content-center cursor-pointer shadow-custom"
+                  style="
+                    width: 20px;
+                    height: 20px;
+                    top: -8px;
+                    right: -8px;
+                    font-size: 14px;
+                  ">
+                  &times;
+                </div>
+              </div>
+
+              <div class="d-flex flex-direction-column overflow-hidden">
+                <span
+                  class="fz-px-12 fw-bold text-truncate-line w-200"
+                  :title="selectedFile.name">
+                  {{ selectedFile.name.replace(/^.*[\\\/]/, '') }}
+                </span>
+                <span class="fz-px-10 neutral-500">
+                  {{ (selectedFile.size / 1024).toFixed(1) }} KB
+                </span>
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center h-34 w-p-100">
+              <input
+                type="file"
+                ref="fileInputRef"
+                class="d-none"
+                @change="handleFileSelect"
+                accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx" />
+
+              <div
+                class="border-right-1-solid-neutral w-34 h-p-100 d-flex align-items-center justify-content-center">
+                <paperclip
+                  @click="triggerFileInput"
+                  class="cursor-pointer neutral-900" />
+              </div>
+              <div
+                class="border-right-1-solid-neutral w-34 h-p-100 d-flex align-items-center justify-content-center">
+                <chatPlusOutline
+                  @click="handleQuickChat"
+                  class="cursor-pointer primary" />
+              </div>
+
+              <div
+                class="position-relative d-flex align-items-center flex-grow-1">
+                <input
+                  type="text"
+                  v-model="messageText"
+                  @keyup.enter="handleSendClick"
+                  :placeholder="
+                    selectedFile
+                      ? 'Tambahkan keterangan (opsional)...'
+                      : 'Type a message...'
+                  "
+                  class="p-40-right w-p-100 p-10-left"
+                  style="border-radius: 0%" />
+
+                <sendVariantOutline
+                  @click="handleSendClick"
+                  style="right: 12px"
+                  class="cursor-pointer primary position-absolute bottom-6" />
+              </div>
+            </div>
+          </div>
+
+          <ButtonCustom
+            v-if="chat?.status === 'closed'"
+            color="closed"
+            class="w-p-100 border-none white"
+            @click="handleQuickChat">
+            <chatProcessingOutline class="m-5-right" />
+            <span>Pilih Template untuk Membuka Chat</span>
+          </ButtonCustom>
+        </template>
+      </div>
+    </div>
+  </div>
+
+  <Modal
+    :visible="showFilterModal"
+    size="small"
+    position="center"
+    overflow="visible">
+    <template #header="{ class: cls }">
+      <div
+        :class="cls"
+        class="d-flex justify-content-space-between align-items-center border-bottom-2-solid-neutral p-10-bottom">
+        <h3 class="fw-bold fz-px-18 m-0 primary">Quick Chat / Template</h3>
+      </div>
+    </template>
+
+    <template #content="{ class: cls }">
+      <div
+        :class="cls"
+        class="d-flex flex-direction-column gap-10 p-10-y h-max-300 overflow-y-auto">
+        <InputCustom
+          v-model="templateSearchQuery"
+          placeholder="Cari template..." />
+
+        <div v-if="isLoadingTemplates" class="text-center p-10 neutral-500">
+          Memuat list template...
+        </div>
+
+        <div
+          v-if="isGeneratingTemplate"
+          class="text-center p-10 primary fw-bold">
+          Sedang membuat pesan...
+        </div>
+
+        <div
+          v-else-if="!isLoadingTemplates && templateList.length === 0"
+          class="text-center p-10 neutral-500">
+          Tidak ada template ditemukan.
+        </div>
+
+        <div
+          v-else
+          class="d-flex flex-direction-column overflow-y-auto"
+          style="max-height: 300px"
+          @scroll="handleTemplateScroll">
+          <div
+            v-for="item in filteredTemplates"
+            :key="item.id"
+            @click="!isGeneratingTemplate && handleSelectTemplate(item)"
+            class="border-1-solid-neutral p-10 cursor-pointer hover-bg-neutral-50 border-radius-4 mb-5 transition-all"
+            :class="{ 'opacity-50 cursor-not-allowed': isGeneratingTemplate }">
+            <div class="fw-bold fz-px-14 mb-2">{{ item.namaTemplate }}</div>
+            <div class="fz-px-12 neutral-500 text-uppercase">
+              {{ item.kategori }}
+            </div>
+          </div>
+          <div
+            v-if="historyPagination.isLoading"
+            class="text-center p-10 neutral-400 fz-px-12 mt-5">
+            Memuat template lainnya...
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <template #action="{ class: cls }">
+      <div :class="cls" class="d-flex justify-content-end gap-10 p-10-top">
+        <ButtonCustom
+          color="danger"
+          type="outline"
+          @click="showFilterModal = false">
+          Batal
+        </ButtonCustom>
+      </div>
+    </template>
+  </Modal>
+</template>
+
+<style scoped>
+.show-on-mobile-only {
+  display: none;
+}
+.text-truncate-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  display: block;
+}
+.custom-scrollbar {
+  scrollbar-width: thin;
+}
+
+@media (max-width: 768px) {
+  .show-on-mobile-only {
+    display: block;
+  }
+  .hide-on-mobile {
+    display: none;
+  }
+  .p-20 {
+    padding: 10px;
+  }
+}
+</style>

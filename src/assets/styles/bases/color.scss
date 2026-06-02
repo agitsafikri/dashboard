@@ -1,0 +1,138 @@
+// @forward 'color';
+@use 'sass:map';
+$colors: (
+  'black': (
+    base: #000000,
+  ),
+  'white': (
+    base: #ffffff,
+  ),
+  primary: (
+    base: #003e6a,
+    100: #e1f1fa, // sangat terang, hint biru
+    200: #b3dbf2, // biru pucat
+    300: #80c2e8, // biru pastel
+    400: #4da8dd, // biru muda natural
+    500: #1d8cd1, // biru agak bold
+    600: #006fbf, // biru medium
+    700: #005ca1, // biru tua
+    800: #004983, // biru lebih gelap
+    900: #003666, // hampir base
+  ),
+  secondary: (
+    base: #f8aa48, // orange utama
+    100: #fff4e3, // sangat pucat
+    200: #ffe1b8, // pastel orange
+    300: #ffcd8c, // soft orange
+    400: #ffb85f, // orange medium
+    500: #ffa233, // orange terang
+    600: #ff8c0a, // orange bold
+    700: #e67600, // oranye pekat
+    800: #b85d00, // oranye tua
+    900: #8a4400, // hampir coklat
+  ),
+  success: (
+    base: #1FAF38, // identitas utama (hijau segar medium)
+    100: #E6F7EA, // sangat pucat, hampir putih
+    200: #C2EACB, // hijau pastel
+    300: #9EDDAC, // hijau lembut
+    400: #79D08C, // hijau segar natural
+    500: #55C36D, // hijau vibrant
+    600: #1B9C32, // sedikit lebih gelap
+    700: #17802A, // hijau tua
+    800: #126522, // hijau lebih pekat
+    900: #0E4A1A, // hijau sangat gelap
+  ),
+  danger: (
+    base: #C72D2D, // merah utama
+    100: #FBEAEA, // merah sangat pucat, hampir putih
+    200: #F4C5C5, // merah pastel lembut
+    300: #EC9F9F, // merah muda
+    400: #E47979, // merah agak terang
+    500: #DC5353, // merah sedang
+    600: #D42D2D, // sedikit lebih gelap dari base
+    700: #B42525, // merah pekat
+    800: #941D1D, // merah tua
+    900: #741616, // merah sangat gelap
+  ),
+  warning: (
+    base: #ffb900,
+    100: #fff3e0,
+    200: #ffe0b2,
+    300: #ffcc80,
+    400: #ffb74d,
+    500: #ffa21d,
+    600: #ff8f00,
+    700: #ff7e00,
+    800: #ff6d00,
+    900: #ff5d00,
+  ),
+  info: (
+    base: #00b9f8,
+    100: #e0f7ff, // putih kebiruan
+    200: #b3ebff, // biru pucat
+    300: #80dfff, // cyan lembut
+    400: #4dd4ff, // cyan segar
+    500: #1ac8ff, // cyan bold
+    600: #00b2e6, // mendekati base
+    700: #009ec9, // cyan gelap
+    800: #008aac, // lebih gelap
+    900: #00758f, // paling gelap sebelum biru tua
+  ),
+  neutral: (
+    base: #f9fdfe,
+    100: #f6f6f6,
+    200: #f0f0f0,
+    300: #e4e9ec,
+    400: #dde2e5,
+    500: #d7dde0,
+    600: #d9d9d9,
+    700: #c9d0d3,
+    800: #c2c9cd,
+    900: #999fa3,
+  ),
+);
+
+@mixin color($color, $type: 'base') {
+  color: map.get($colors, $color, $type) !important;
+}
+
+@mixin bgColor($color, $type: 'base') {
+  background-color: map.get($colors, $color, $type) !important;
+}
+
+$colorLists: primary, secondary, success, danger, warning, info, neutral;
+$variants: 100, 200, 300, 400, 500, 600, 700, 800, 900;
+
+@each $color in $colorLists {
+  .#{$color} {
+    @include color($color);
+  }
+  .#{$color}-bg {
+    @include bgColor($color);
+  }
+  @each $variant in $variants {
+    .#{$color}-#{$variant} {
+      @include color($color, $variant);
+    }
+    .#{$color}-#{$variant}-bg {
+      @include bgColor($color, $variant);
+    }
+  }
+}
+
+.white {
+  @include color('white');
+}
+
+.white-bg {
+  @include bgColor('white');
+}
+
+.black {
+  @include color('black');
+}
+
+.black-bg {
+  @include bgColor('black');
+}

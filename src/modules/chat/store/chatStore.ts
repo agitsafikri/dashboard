@@ -1,0 +1,467 @@
+import { defineStore } from 'pinia';
+import { getData, errorHelper, postData } from '~/apiConfig/method';
+import { useAuthStore } from '~/modules/auth/stores/authStore';
+
+const prefix = 'conversation';
+
+const mapToChatItem = (raw: any) => {
+  const msgType = raw.lastMessageType || raw.messageType || raw.type || 'TEXT';
+  let textContent = raw.lastMessage || raw.message || '';
+  if (msgType !== 'TEXT') {
+    textContent = textContent ? `[${msgType}] ${textContent}` : `[${msgType}]`;
+  }
+
+  return {
+    id: raw.id,
+    name: raw.contactName || raw.name || 'Tanpa Nama',
+    phone: raw.contactPhone || raw.phone || '',
+    message: textContent,
+    time: raw.lastMessageTime
+      ? formatChatTime(raw.lastMessageTime)
+      : raw.time || '',
+    status: raw.status ? raw.status.toLowerCase() : 'open',
+    chatStatus: raw.chatStatus ? raw.chatStatus.toLowerCase() : 'open',
+    unreadCount:
+      raw.unreadMessageCount !== undefined
+        ? raw.unreadMessageCount
+        : raw.unreadCount || 0,
+    history: [],
+  };
+};
+
+const formatChatTime = (dateTimeStr: string) => {
+  if (!dateTimeStr) return "";
+
+  const date = new Date(dateTimeStr.replace(" ", "T"));
+  const now = new Date();
+
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+
+  const messageDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+  if (messageDate.getTime() === today.getTime()) {
+    // hari ini -> jam:menit
+    return date.toTimeString().slice(0, 5);
+  }
+
+  if (messageDate.getTime() === yesterday.getTime()) {
+    return "Kemarin";
+  }
+
+  // selain itu -> tanggal
+  return date.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+};
+
+export interface ChatQueryParams {
+  isUnread?: boolean;
+  agent?: string;
+  startDate?: string;
+  endDate?: string;
+  statusOrder?: string;
+  keyword?: string;
+}
+
+export const useChatStore = defineStore('chatStore', {
+  state: () => ({
+    unassignedChats: [] as any[],
+    assignedChats: [] as any[],
+    activeFilters: {} as any,
+    loading: false,
+    paginationUnassigned: { page: 1, limit: 10, total: 0, totalPages: 0 },
+    paginationAssigned: { page: 1, limit: 10, total: 0, totalPages: 0 },
+  }),
+
+  actions: {
+    async fetchUnassignedChats(
+      page = 1,
+      limit = 10,
+      filters: ChatQueryParams = {}
+    ) {
+      if (page === 1) this.loading = true;
+      try {
+        const authStore = useAuthStore();
+        const workspaceId = authStore.user.activeWorkspace?.id;
+        const params = { workspaceId, page, limit, ...filters };
+
+        Object.keys(params).forEach((key) => {
+          if (
+            (params as any)[key] === '' ||
+            (params as any)[key] === null ||
+            (params as any)[key] === undefined
+          ) {
+            delete (params as any)[key];
+          }
+        });
+
+        const { workspaceId: _w, page: _p, limit: _l, ...pureFilters } = params;
+        this.activeFilters = pureFilters;
+
+        const response = await getData(
+          'api_url',
+          `${prefix}/unassigned`,
+          params
+        );
+
+        if (response.data.success) {
+          const content = response.data.data.content;
+          const mappedContent = content.map(mapToChatItem);
+
+          if (page === 1) {
+            this.unassignedChats = mappedContent;
+          } else {
+            const existingIds = new Set(
+              this.unassignedChats.map((c: any) => String(c.id))
+            );
+            const uniqueContent = mappedContent.filter(
+              (c: any) => !existingIds.has(String(c.id))
+            );
+
+            this.unassignedChats.push(...uniqueContent);
+          }
+
+          this.paginationUnassigned = {
+            page: response.data.data.pageable.pageNumber + 1,
+            limit: response.data.data.pageable.pageSize,
+            total: response.data.data.totalElements,
+            totalPages: response.data.data.totalPages,
+          };
+        }
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      } finally {
+        if (page === 1) this.loading = false;
+      }
+    },
+
+    async fetchAssignedChats(
+      page = 1,
+      limit = 10,
+      filters: ChatQueryParams = {}
+    ) {
+      if (page === 1) this.loading = true;
+      try {
+        const authStore = useAuthStore();
+        const workspaceId = authStore.user.activeWorkspace?.id;
+        const params = { workspaceId, page, limit, ...filters };
+
+        Object.keys(params).forEach((key) => {
+          if (
+            (params as any)[key] === '' ||
+            (params as any)[key] === null ||
+            (params as any)[key] === undefined
+          ) {
+            delete (params as any)[key];
+          }
+        });
+
+        const { workspaceId: _w, page: _p, limit: _l, ...pureFilters } = params;
+        this.activeFilters = pureFilters;
+
+        const response = await getData('api_url', `${prefix}/assigned`, params);
+
+        if (response.data.success) {
+          const content = response.data.data.content;
+          const mappedContent = content.map(mapToChatItem);
+
+          if (page === 1) {
+            this.assignedChats = mappedContent;
+          } else {
+            const existingIds = new Set(
+              this.assignedChats.map((c: any) => String(c.id))
+            );
+            const uniqueContent = mappedContent.filter(
+              (c: any) => !existingIds.has(String(c.id))
+            );
+
+            this.assignedChats.push(...uniqueContent);
+          }
+
+          this.paginationAssigned = {
+            page: response.data.data.pageable.pageNumber + 1,
+            limit: response.data.data.pageable.pageSize,
+            total: response.data.data.totalElements,
+            totalPages: response.data.data.totalPages,
+          };
+        }
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      } finally {
+        if (page === 1) this.loading = false;
+      }
+    },
+
+    async fetchChatMessages(
+      conversationId: string,
+      page = 1,
+      limit = 10,
+      keyword?: string
+    ) {
+      try {
+        const params = {
+          conversationId: conversationId,
+          page,
+          limit,
+          keyword,
+        };
+
+        const response = await getData('api_url', `${prefix}/message`, params);
+
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      }
+    },
+
+    async sendMessage(payload: {
+      conversationId: string;
+      messageType: string;
+      mediaLink: string | null;
+      message: string;
+      repliedMessageId?: string | null;
+    }) {
+      try {
+        const response = await postData('api_url', `/send-message`, payload);
+
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      }
+    },
+
+    async takeoverChat(conversationId: string) {
+      try {
+        const params = {
+          conversationId: conversationId,
+        };
+
+        const response = await getData('api_url', `${prefix}/takeover`, params);
+
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      }
+    },
+
+    async quickChat(page = 1, limit = 10) {
+      try {
+        const authStore = useAuthStore();
+        const workspaceId = authStore.user.activeWorkspace?.id;
+        const params = {
+          workspaceId: workspaceId,
+          page: page,
+          limit: limit,
+        };
+
+        const response = await getData('api_url', `/template`, params);
+
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      }
+    },
+
+    async generateQuickChatMessage(payload: {
+      conversationId: string;
+      templateId: string;
+    }) {
+      try {
+        const body = {
+          conversationId: payload.conversationId,
+          templateId: payload.templateId,
+        };
+
+        const response = await postData(
+          'api_url',
+          '/conversation/quick-chat',
+          body
+        );
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      }
+    },
+
+    async fetchConversationOrders(conversationId: string) {
+      try {
+        const params = { conversationId };
+        const response = await getData(
+          'api_url',
+          `/conversation/order`,
+          params
+        );
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      }
+    },
+
+    async handleWebSocketEvent(event: {
+      type: string;
+      data: any;
+      topicSource: string;
+    }) {
+      const { type, data, topicSource } = event;
+
+      const isAssigned = topicSource === 'assigned';
+      const targetList = isAssigned ? this.assignedChats : this.unassignedChats;
+
+      if (!targetList) return;
+
+      const isFiltering = Object.keys(this.activeFilters).length > 0;
+
+      switch (type) {
+        case 'CONVERSATION_CREATED': {
+          if (isFiltering) return;
+
+          const newChat = mapToChatItem({
+            ...data,
+            unreadMessageCount:
+              data.unreadMessageCount !== undefined
+                ? data.unreadMessageCount
+                : 1,
+          });
+
+          if (isAssigned) {
+            this.assignedChats.unshift(newChat as any);
+          } else {
+            this.unassignedChats.unshift(newChat as any);
+          }
+          break;
+        }
+
+        case 'CONVERSATION_UPDATED': {
+          const chatIndex = targetList.findIndex(
+            (c) => String(c.id) === String(data.id)
+          );
+
+          if (chatIndex !== -1) {
+            const currentUnread = targetList[chatIndex].unreadCount || 0;
+            const mergedRawData = {
+              ...targetList[chatIndex],
+              ...data,
+            };
+
+            const updatedChat = mapToChatItem(mergedRawData);
+
+            if (data.unreadMessageCount === undefined) {
+              updatedChat.unreadCount = currentUnread + 1;
+            }
+
+            targetList.splice(chatIndex, 1);
+
+            if (isAssigned) {
+              this.assignedChats.unshift(updatedChat);
+            } else {
+              this.unassignedChats.unshift(updatedChat);
+            }
+          } else {
+            if (!isFiltering) {
+              const newChat = mapToChatItem(data);
+              targetList.unshift(newChat);
+            }
+          }
+          break;
+        }
+
+        case 'CONVERSATION_REMOVED': {
+          const idToRemove = data.conversationId || data.id;
+
+          if (isAssigned) {
+            this.assignedChats = this.assignedChats.filter(
+              (c) => String(c.id) !== String(idToRemove)
+            );
+          } else {
+            this.unassignedChats = this.unassignedChats.filter(
+              (c) => String(c.id) !== String(idToRemove)
+            );
+          }
+          break;
+        }
+      }
+    },
+
+    async selectOrder(payload: { conversationId: string; orderId: string }) {
+      try {
+        const body = {
+          conversationId: payload.conversationId,
+          orderId: payload.orderId,
+        };
+        const response = await postData(
+          'api_url',
+          '/conversation/select-order',
+          body
+        );
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      }
+    },
+
+    async fetchConversationDetail(conversationId: string) {
+      try {
+        const params = { conversationId };
+        const response = await getData(
+          'api_url',
+          '/conversation/detail',
+          params
+        );
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      }
+    },
+
+    async fetchAgents(workspaceId: string) {
+      try {
+        const params = { workspaceId };
+        const response = await getData('api_url', '/agent', params);
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      }
+    },
+
+    async fetchOrderStatus() {
+      try {
+        const response = await getData('api_url', '/order/status');
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      }
+    },
+
+    async fetchChatStatus() {
+      try {
+        const response = await getData('api_url', '/chat/status');
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      }
+    },
+
+    async uploadChatFile(file: File) {
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const response = await postData(
+          'api_url',
+          `master/upload-file`,
+          formData,
+          { headers: { 'Content-Type': 'multipart/form-data' } }
+        );
+        return response.data;
+      } catch (err: any) {
+        return errorHelper(err);
+      }
+    },
+  },
+});

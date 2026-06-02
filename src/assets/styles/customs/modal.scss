@@ -1,0 +1,109 @@
+@use '../bases/color.scss';
+@use 'sass:map';
+
+.modal {
+  width: 100vw;
+  height: 100dvh;
+  position: fixed;
+  top: 0px;
+  left: 0px;
+  background-color: rgba(map.get(color.$colors, neutral, 800), 0.3);
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  backdrop-filter: blur(1px);
+
+  .modal-container {
+    background-color: map.get(color.$colors, 'white', base);
+    border-radius: 10px;
+    height: fit-content;
+    max-height: 80vh;
+    overflow-x: hidden;
+    -webkit-animation: slide-in-top 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94)
+      both;
+    animation: slide-in-top 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+
+    .modal-header {
+      position: sticky;
+      top: 0;
+      border-bottom: 1px solid map.get(color.$colors, neutral, 600);
+      padding: 1.5rem 1rem;
+      font-weight: bold;
+      color: map.get(color.$colors, primary, base);
+      background-color: map.get(color.$colors, 'white', base);
+      z-index: 1;
+    }
+
+    .modal-content {
+      padding: 1.5rem 2rem;
+    }
+
+    .modal-action {
+      padding: 1rem;
+    }
+
+    &.modal-small {
+      width: 400px;
+
+      @media screen and (max-width: 480px) {
+        max-width: 90%;
+      }
+    }
+
+    &.modal-medium {
+      width: 600px;
+
+      @media screen and (max-width: 480px) {
+        max-width: 90%;
+      }
+    }
+
+    &.modal-large {
+      width: 800px;
+
+      @media screen and (max-width: 480px) {
+        max-width: 90%;
+      }
+    }
+
+    &.modal-extra-large {
+      width: 1000px;
+
+      @media screen and (max-width: 480px) {
+        max-width: 90%;
+      }
+    }
+
+    &.modal-full {
+      width: 100%;
+      max-height: 100vh;
+      max-width: 100%;
+    }
+  }
+}
+
+@-webkit-keyframes slide-in-top {
+  0% {
+    -webkit-transform: translateY(-1000px);
+    transform: translateY(-1000px);
+    opacity: 0;
+  }
+  100% {
+    -webkit-transform: translateY(0);
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes slide-in-top {
+  0% {
+    -webkit-transform: translateY(-1000px);
+    transform: translateY(-1000px);
+    opacity: 0;
+  }
+  100% {
+    -webkit-transform: translateY(0);
+    transform: translateY(0);
+    opacity: 1;
+  }
+}

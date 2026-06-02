@@ -1,0 +1,347 @@
+@use '../bases/color.scss';
+@use 'sass:map';
+
+.sidebar {
+  width: 250px;
+  height: 100dvh;
+  position: fixed;
+  top: 0px;
+  left: 0px;
+  transition: all 0.3s ease-in-out;
+  overflow: hidden;
+  z-index: 4;
+
+  .sidebar-content {
+    width: 100%;
+    height: 100%;
+    background-color: map.get(color.$colors, 'white', base);
+    border-right: 1px solid map.get(color.$colors, neutral, 600);
+    transition: all 0.3s ease-in-out;
+
+    section {
+      min-width: fit-content;
+      padding: 1rem 0.5rem;
+
+      + section {
+        border-top: 1px solid map.get(color.$colors, neutral, 600);
+      }
+    }
+
+    .logo {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      img {
+        margin-inline: auto;
+        width: auto;
+        height: 30px;
+      }
+    }
+
+    .user {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-inline: 1rem;
+      gap: 0.5rem;
+      transition: all 0.3s ease-in-out;
+      background-color: map.get(color.$colors, 'white', base);
+      position: relative;
+
+      .user-pic {
+        min-height: 40px;
+        display: flex;
+        p {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          margin-block: auto;
+          width: 35px;
+          height: 35px;
+          border-radius: 50%;
+        }
+      }
+
+      .user-details {
+        text-align: left;
+        width: 80%;
+        transition: all 1s ease-in-out;
+
+        .user-name {
+          font-weight: bold;
+        }
+
+        .user-role {
+          font-size: 0.9rem;
+        }
+      }
+
+      .sidebar-action-toogle {
+        transition: all 0.3s ease-in-out;
+        :hover {
+          cursor: pointer;
+        }
+      }
+
+      .sidebar-action {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        width: 100%;
+        transition: all 1s ease-in-out;
+        background-color: map.get(color.$colors, 'white', base);
+        border: 1px solid map.get(color.$colors, neutral, 600);
+        border-radius: 0 0 10px 10px;
+        box-shadow:
+          0 4px 8px 0 rgba(0, 0, 0, 0.2),
+          0 6px 20px 0 rgba(0, 0, 0, 0.19);
+        z-index: 5;
+        display: none;
+        transform: translateY(-100%);
+
+        .sidebar-action-item {
+          height: fit-content;
+          transition: all 0.3s ease-in-out;
+
+          p {
+            text-align: center;
+            padding: 0.5rem 1rem;
+          }
+
+          &:hover {
+            cursor: pointer;
+            background-color: map.get(color.$colors, neutral, 300);
+          }
+
+          + .sidebar-action-item {
+            border-top: 1px solid map.get(color.$colors, neutral, 600);
+          }
+
+          &:last-child {
+            border-radius: 0 0 10px 10px;
+          }
+        }
+
+        &.show {
+          display: block;
+          transform: translateY(0%);
+        }
+      }
+
+      &.expand {
+        position: fixed;
+        width: 250px;
+
+        .user-details {
+          display: block !important;
+        }
+        .sidebar-action-toogle {
+          display: block;
+        }
+      }
+    }
+
+    .workspace {
+      transition: all 0.3s ease-in-out;
+      .workspace-selector {
+        padding: 10px 15px;
+        width: 100%;
+        position: relative;
+        background-color: map.get(color.$colors, 'white', base);
+        margin: 0px;
+        border-radius: 15px;
+        color: map.get(color.$colors, primary, base);
+        border: 2px solid map.get(color.$colors, primary, base);
+        box-sizing: border-box;
+        font-weight: bold;
+
+        select {
+          display: none;
+        }
+
+        &:after {
+          position: absolute;
+          content: '';
+          top: 14px;
+          right: 10px;
+          width: 0;
+          height: 0;
+          border: 6px solid transparent;
+          border-color: #fff transparent transparent transparent;
+        }
+      }
+
+      .workspace-icon {
+        height: 48px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        border: 2px solid map.get(color.$colors, primary, base);
+        border-radius: 10px;
+        padding: 0.3rem 0.5rem;
+        transition: all 0.3s ease-in-out;
+        span {
+          svg {
+            fill: map.get(color.$colors, primary, base);
+          }
+        }
+        &:hover {
+          cursor: pointer;
+          background-color: map.get(color.$colors, neutral, 300);
+        }
+      }
+    }
+
+    .menus {
+      width: 100%;
+      padding-inline: 0;
+      .menu {
+        gap: 0.5rem;
+        color: map.get(color.$colors, primary, base);
+        font-weight: bold;
+        width: 100%;
+        :hover {
+          cursor: pointer;
+          background-color: map.get(color.$colors, secondary, 100);
+        }
+
+        a {
+          display: flex;
+          align-items: center;
+          width: 100%;
+          padding: 0.5rem 1rem;
+          color: map.get(color.$colors, 'black', base);
+          font-weight: normal;
+          transition: all 0.3s ease-in-out;
+
+          .icon {
+            margin-right: 10px;
+            transition: all 0.3s ease-in-out;
+            span {
+              svg {
+                fill: map.get(color.$colors, primary, base);
+              }
+            }
+          }
+        }
+
+        &.active {
+          background-color: map.get(color.$colors, secondary, 200);
+          border-right: 5px solid map.get(color.$colors, secondary, base);
+          :hover {
+            background-color: map.get(color.$colors, secondary, 200);
+          }
+        }
+      }
+    }
+
+    .hamburger {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      height: calc(30px + 2rem);
+      text-align: right;
+      font-size: 1.5rem;
+      border-top: 1px solid map.get(color.$colors, secondary, 600);
+
+      span {
+        display: inline-block;
+        width: 30px;
+        height: 30px;
+        :hover {
+          cursor: pointer;
+        }
+
+        svg {
+          width: 100%;
+          height: 100%;
+        }
+      }
+    }
+  }
+  &.hide {
+    width: 75px;
+    transform: translateX(0);
+    .sidebar-content {
+      .user {
+        justify-content: center;
+        padding-inline: 0;
+        .user-details {
+          display: none;
+        }
+
+        .sidebar-action-toogle {
+          display: none;
+        }
+      }
+
+      .menus {
+        .menu {
+          a {
+            justify-content: center;
+            align-items: center;
+            padding-inline: 0;
+            .icon {
+              margin: 0;
+            }
+            .label {
+              display: none;
+            }
+          }
+        }
+      }
+    }
+
+    .hamburger {
+      text-align: center;
+    }
+
+    @media screen and (max-width: 480px) {
+      transform: translateX(-75px);
+    }
+  }
+
+  @media screen and (max-width: 480px) {
+    width: 100%;
+    background-color: rgba(map.get(color.$colors, neutral, 600), $alpha: 0.3);
+    backdrop-filter: blur(1px);
+    .sidebar-content {
+      width: 250px;
+
+      .user {
+        .sidebar-action {
+          width: 250px;
+        }
+      }
+
+      .hamburger {
+        width: 250px;
+      }
+    }
+  }
+}
+
+.hamburger-float {
+  width: 40px;
+  height: 40px;
+  position: fixed;
+  top: 50vh;
+  left: 0;
+  z-index: 3;
+  background-color: map.get(color.$colors, 'white', base);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 2px solid map.get(color.$colors, neutral, 600);
+  border-radius: 0 10px 10px 0;
+  border-left: none;
+}
+
+@keyframes rotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(270deg);
+  }
+}

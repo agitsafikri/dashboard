@@ -1,0 +1,11 @@
+@use "../../bases/color.scss";
+@use "sass:map";
+
+.login-page{
+  background-color: map.get(color.$colors, neutral, base);
+  height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+}

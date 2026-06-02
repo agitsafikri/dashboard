@@ -1,0 +1,28 @@
+@use 'sass:map';
+@use '../../bases/color.scss';
+.dashboard-layout {
+  width: calc(100svw - 250px);
+  min-height: 100dvh;
+  margin-left: 250px;
+  background-color: map.get(color.$colors, neutral, base);
+  overflow: hidden;
+  transition: all 0.3s ease-in-out;
+  padding: 1rem 2rem;
+  overflow-x: hidden;
+
+  &.full {
+    width: calc(100vw - 75px);
+    margin-left: 75px;
+  }
+
+  @media screen and (max-width: 480px) {
+    width: 100vw;
+    margin-left: 0;
+    padding: 1rem;
+
+    &.full {
+      width: 100vw;
+      margin-left: 0;
+    }
+  }
+}

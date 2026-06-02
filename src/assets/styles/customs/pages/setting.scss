@@ -1,0 +1,25 @@
+@use '../../bases/color.scss';
+@use 'sass:map';
+
+.settings {
+  .setting {
+    .info {
+      .icon {
+        span.material-design-icon {
+          width: 40px;
+          height: 40px;
+
+          .material-design-icon__svg {
+            fill: map.get(color.$colors, secondary, base);
+          }
+        }
+      }
+      .caption {
+        font-size: 0.8rem;
+      }
+    }
+    + .setting {
+      border-top: 1px solid map.get(color.$colors, neutral, 600);
+    }
+  }
+}

@@ -1,0 +1,39 @@
+@use '../bases/color.scss';
+@use 'sass:map';
+
+.chip {
+  padding: 0.3rem 1.5rem;
+  border-radius: 15px;
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: bold;
+
+  &-primary {
+    background-color: map.get(color.$colors, primary, 200);
+    color: map.get(color.$colors, primary, base);
+  }
+  &-secondary {
+    background-color: map.get(color.$colors, secondary, 200);
+    color: map.get(color.$colors, secondary, base);
+  }
+  &-success {
+    background-color: map.get(color.$colors, success, 200);
+    color: map.get(color.$colors, success, base);
+  }
+  &-danger {
+    background-color: map.get(color.$colors, danger, 200);
+    color: map.get(color.$colors, danger, base);
+  }
+  &-warning {
+    background-color: map.get(color.$colors, warning, 200);
+    color: map.get(color.$colors, warning, base);
+  }
+  &-info {
+    background-color: map.get(color.$colors, info, 200);
+    color: map.get(color.$colors, info, base);
+  }
+  &-neutral {
+    background-color: map.get(color.$colors, neutral, 200);
+    color: map.get(color.$colors, neutral, 900);
+  }
+}

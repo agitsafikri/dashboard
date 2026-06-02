@@ -1,0 +1,29 @@
+@use 'bases/baseIndex.scss';
+@use 'customs/customIndex.scss';
+@use 'sass:map';
+
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+  overflow-x: hidden;
+}
+body {
+  margin: 0;
+  background-color: map.get(baseIndex.$colors, 'white', base);
+  font-family: 'Open Sans', sans-serif;
+  font-size: 16px;
+
+  p {
+    margin: 0;
+  }
+  a {
+    text-decoration: none;
+  }
+
+  @media screen and (max-width: 480px) {
+    font-size: 14px;
+  }
+}

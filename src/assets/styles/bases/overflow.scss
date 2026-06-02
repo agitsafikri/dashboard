@@ -1,0 +1,27 @@
+// overflow
+@each $value in auto, hidden, visible, scroll, clip {
+  .overflow-#{$value} {
+    overflow: $value !important;
+  }
+}
+
+// overflow-x
+@each $value in auto, hidden, visible, scroll, clip {
+  .overflow-x-#{$value} {
+    overflow-x: $value !important;
+  }
+}
+
+// overflow-y
+@each $value in auto, hidden, visible, scroll, clip {
+  .overflow-y-#{$value} {
+    overflow-y: $value !important;
+  }
+}
+
+// overflow-wrap
+@each $value in normal, break-word, anywhere {
+  .overflow-wrap-#{$value} {
+    overflow-wrap: $value !important;
+  }
+}

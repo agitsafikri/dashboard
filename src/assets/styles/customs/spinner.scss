@@ -1,0 +1,15 @@
+@use "../bases/color.scss";
+@use "sass:map";
+
+.spinner {
+  display: inline-block;
+  border-radius: 50%;
+  border: var(--sp-thickness, 3px) solid var(--sp-bg, map.get(color.$colors, neutral, 100)); /* bg track */
+  border-top-color: var(--sp-color, map.get(color.$colors, primary, base)); /* warna aktif */
+  animation: spin 0.6s linear infinite;
+  /* Tidak ada width & height, atur dari luar */
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

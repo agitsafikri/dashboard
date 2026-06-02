@@ -1,0 +1,24 @@
+// position
+@each $position in static, relative, absolute, fixed, sticky {
+  .position-#{$position} {
+    position: $position;
+  }
+}
+
+.position-bottom {
+  bottom: 0 !important;
+}
+
+// z-index
+@for $i from 0 through 5 {
+  .z-#{$i} {
+    z-index: $i;
+  }
+}
+
+// visibility
+@each $value in visible, hidden {
+  .visibility-#{$value} {
+    visibility: $value;
+  }
+}

@@ -1,0 +1,45 @@
+@use '../bases/color.scss';
+@use 'sass:map';
+
+/* Skeleton dasar: tidak menetapkan width/height */
+.skeleton {
+  position: relative;
+  display: inline-block; /* akan mengikuti ukuran yang kamu beri */
+  border-radius: var(--sk-radius, 8px);
+  background: var(--sk-base, map.get(color.$colors, neutral, 100));
+  line-height: 1.1rem;
+  overflow: hidden; /* biar shimmer tidak keluar radius */
+}
+
+/* Efek shimmer */
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.55),
+    transparent
+  );
+  animation: sk-shimmer var(--sk-duration, 1.2s) infinite;
+}
+
+@keyframes sk-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Bentuk opsional: circle pakai aspect-ratio, tetap tanpa width/height */
+.skeleton--circle {
+  border-radius: 9999px;
+  aspect-ratio: 1 / 1; /* ukuran tetap mengikuti lebar yang kamu set di parent */
+}
+
+/* Mode teks: pakai line-height parent, tetap tanpa width di CSS komponen */
+.skeleton--line {
+  display: block;
+  border-radius: var(--sk-line-radius, 8px);
+}

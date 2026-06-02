@@ -1,0 +1,155 @@
+$sizesPercentage: (
+  0: 0,
+  5: 5%,
+  10: 10%,
+  15: 15%,
+  18: 18%,
+  20: 20%,
+  25: 25%,
+  30: 30%,
+  34: 34%,
+  35: 35%,
+  40: 40%,
+  45: 45%,
+  50: 50%,
+  55: 55%,
+  60: 60%,
+  65: 65%,
+  70: 70%,
+  75: 75%,
+  80: 80%,
+  85: 85%,
+  90: 90%,
+  95: 95%,
+  100: 100%,
+);
+@each $key, $value in $sizesPercentage {
+  .w-p-#{$key} {
+    width: $value;
+  }
+  // min width
+  .w-min-p-#{$key} {
+    min-width: $value;
+  }
+  // max width
+  .w-max-p-#{$key} {
+    max-width: $value;
+  }
+  .h-p-#{$key} {
+    height: $value;
+  }
+  // min height
+  .h-min-p-#{$key} {
+    min-height: $value;
+  }
+  // max height
+  .h-max-p-#{$key} {
+    max-height: $value;
+  }
+}
+
+$sizeList: 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90,
+  95, 100;
+@each $value in $sizeList {
+  // viewport width
+  .w-vw-#{$value} {
+    width: $value + vw;
+  }
+  // max viewport width
+  .w-max-vw-#{$value} {
+    max-width: $value + vw;
+  }
+  // min viewport width
+  .w-min-vw-#{$value} {
+    min-width: $value + vw;
+  }
+  // dynamic viewport width
+  .w-dvw-#{$value} {
+    width: $value + dvw;
+  }
+  // max dynamic viewport width
+  .w-max-dvw-#{$value} {
+    max-width: $value + dvw;
+  }
+  // min dynamic viewport width
+  .w-min-dvw-#{$value} {
+    min-width: $value + dvw;
+  }
+  // viewport height
+  .h-vw-#{$value} {
+    height: $value + vw;
+  }
+  // max viewport height
+  .h-max-vw-#{$value} {
+    max-height: $value + vw;
+  }
+  // min viewport height
+  .h-min-vw-#{$value} {
+    min-height: $value + vw;
+  }
+  // dynamic viewport height
+  .h-dvh-#{$value} {
+    height: $value + dvh;
+  }
+  // max dynamic viewport height
+  .h-max-dvh-#{$value} {
+    max-height: $value + dvh;
+  }
+  // min dynamic viewport height
+  .h-min-dvh-#{$value} {
+    min-height: $value + dvh;
+  }
+}
+
+$extSizeList: 10, 18, 20, 24, 30, 34, 36, 40, 50, 60, 70, 80, 90, 100, 120, 140, 150,
+  160, 180, 200, 220, 240, 260, 280, 300, 320, 340, 360, 380, 400, 420, 440, 460,
+  480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700, 720, 740, 760, 780,
+  800, 850, 900, 950, 1000;
+@each $value in $extSizeList {
+  .w-#{$value} {
+    width: $value + px !important;
+  }
+  .w-min-#{$value} {
+    min-width: $value + px;
+  }
+  .w-max-#{$value} {
+    max-width: $value + px;
+  }
+  .h-#{$value} {
+    height: $value + px !important;
+  }
+  .h-min-#{$value} {
+    min-height: $value + px;
+  }
+  .h-max-#{$value} {
+    max-height: $value + px;
+  }
+}
+
+// radius
+$radiusSizeList: 2, 5, 10, 40, 50, 80, 112;
+@each $value in $radiusSizeList {
+  .radius-#{$value} {
+    border-radius: $value + px;
+  }
+}
+
+$squareSizeList: 6, 8, 10, 12, 14, 16, 18, 20, 24, 30, 36, 40, 48, 60, 80, 90,
+  112, 200, 300, 364;
+@each $value in $radiusSizeList {
+  .square-#{$value} {
+    border-radius: $value + px;
+  }
+}
+
+.w-auto{
+  width: auto !important;
+}
+
+.h-auto{
+  height: auto !important;
+}
+
+.w-fit{
+  width: fit-content !important;
+}

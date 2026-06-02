@@ -1,0 +1,368 @@
+@use 'sass:map';
+@use '../../bases/color.scss';
+
+.form-produk {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+
+  .left-pane {
+    flex: 1 0 500px;
+
+    .card + .card {
+      margin-top: 10px;
+    }
+  }
+
+  .right-pane {
+    position: sticky;
+    top: 0;
+    flex: 1 1 350px;
+
+    .card {
+      padding-inline: 20px;
+
+      .content {
+        max-width: 350px;
+        margin-inline: auto;
+
+        section:not(.carousel) {
+          height: fit-content;
+          padding: 0 1rem;
+
+          + section {
+            margin-top: 1rem;
+            border-top: 1px solid map.get(color.$colors, secondary, 600);
+          }
+        }
+
+        .product-img {
+          width: 100%;
+          height: auto;
+          border-radius: 8px;
+          --vc-nav-background: rgba(255, 185, 0, 0.5);
+          --vc-nav-color: rgba(255, 255, 255, 1);
+          --vc-pgn-active-color: rgba(255, 185, 0, 1);
+          --vc-nav-background: rgba(255, 185, 0, 0.5);
+          --vc-nav-border-radius: 100%;
+
+          img {
+            border-radius: 8px;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+          }
+          .carousel__prev {
+            inset-inline-start: 6px;
+          }
+          .carousel__next {
+            inset-inline-end: 6px;
+          }
+        }
+
+        .product-detail {
+          .product-price {
+            color: map.get(color.$colors, secondary, base);
+            font-weight: bold;
+            font-size: 1.2rem;
+          }
+          .product-name {
+            font-size: 1rem;
+            font-weight: normal;
+          }
+          .product-feature {
+            .title {
+              font-weight: bold;
+              text-align: center;
+              margin-block: 1rem;
+            }
+
+            .features {
+              display: flex;
+              flex-direction: column;
+              gap: 0.5rem;
+
+              .feature {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+              }
+            }
+
+            &::before {
+              content: '';
+              display: block;
+              width: calc(100% + 2rem);
+              margin-left: -1rem;
+              border-top: 1px solid map.get(color.$colors, secondary, 600);
+            }
+          }
+        }
+
+        .product-option {
+          .title {
+            font-weight: bold;
+            text-align: center;
+            margin-block: 1rem;
+          }
+
+          .product-option-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            border: 1px solid map.get(color.$colors, neutral, 600);
+            border-radius: 10px;
+            padding: 1.5rem 1rem;
+
+            .product-option-item {
+              display: flex;
+              align-items: center;
+              cursor: pointer;
+              width: 100%;
+
+              label {
+                margin-left: 5px;
+                width: 100%;
+                flex-grow: 1;
+                display: flex;
+                justify-content: space-between;
+              }
+            }
+          }
+        }
+
+        .recipient {
+          .title {
+            font-weight: bold;
+            text-align: center;
+            margin-block: 1rem;
+          }
+
+          .payment-method {
+            margin-top: 1.5rem;
+
+            .title {
+              font-weight: bold;
+              text-align: center;
+              margin-block: 1rem;
+            }
+
+            .payment-method-list {
+              display: flex;
+              flex-direction: column;
+              gap: 0.5rem;
+              border: 1px solid map.get(color.$colors, neutral, 600);
+              border-radius: 10px;
+              padding: 1.5rem 1rem;
+
+              .payment-method-item {
+                display: flex;
+                align-items: center;
+                cursor: pointer;
+                width: 100%;
+
+                label {
+                  width: 100%;
+                  display: flex;
+                  align-items: center;
+
+                  img {
+                    height: 1.3rem;
+                    width: auto;
+                    margin-right: 5px;
+                  }
+                }
+              }
+            }
+
+            &::before {
+              content: '';
+              display: block;
+              width: calc(100% + 2rem);
+              margin-left: -1rem;
+              border-top: 1px solid map.get(color.$colors, neutral, 600);
+            }
+          }
+        }
+
+        .product-sale {
+          .countdown {
+            display: flex;
+            flex-direction: row;
+            justify-content: space-around;
+            margin-block: 1rem;
+            gap: 1rem;
+
+            .hours,
+            .minute,
+            .second {
+              text-align: center;
+              border: 1px solid map.get(color.$colors, neutral, 600);
+              padding: 1rem 0.5rem;
+
+              .counter {
+                font-weight: bold;
+                font-size: 5rem;
+              }
+
+              .label {
+                font-weight: 500;
+                font-size: 1.5rem;
+              }
+
+              @media screen and (max-width: 480px) {
+                .counter {
+                  font-size: 3.5rem;
+                }
+              }
+
+              @media screen and (max-width: 375px) {
+                .counter {
+                  font-size: 2.5rem;
+                }
+              }
+            }
+          }
+
+          .flash-sale {
+            margin-block: 1rem;
+            gap: 1rem;
+            border: 1px solid map.get(color.$colors, neutral, 600);
+            padding: 1rem 0.5rem;
+            text-align: center;
+            color: map.get(color.$colors, secondary, base);
+
+            .quantity {
+              font-weight: bold;
+              font-size: 5rem;
+              text-decoration: underline;
+            }
+
+            .label {
+              font-weight: bold;
+              font-size: 1.5rem;
+            }
+          }
+
+          .guarantee {
+            margin-block: 1rem;
+            text-align: center;
+            border: 1px solid map.get(color.$colors, neutral, 600);
+            padding: 1rem 0.5rem;
+
+            .title {
+              font-weight: bold;
+              font-size: 1.5rem;
+            }
+
+            .caption {
+              font-weight: 400;
+              font-size: 1.5rem;
+            }
+          }
+        }
+
+        .action {
+          border-top: none !important;
+          text-align: center;
+
+          .action-button {
+            font-size: 1.3rem;
+          }
+
+          p {
+            font-size: 0.8rem;
+            color: 0.818181;
+            margin-block: 0.5rem;
+          }
+        }
+
+        .product-review {
+          .title {
+            text-align: center;
+            margin-block: 1rem;
+          }
+
+          .reviews {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+
+            .review {
+              display: flex;
+              flex-direction: row;
+              gap: 1rem;
+
+              .reviewer-picture {
+                width: 75px;
+                height: auto;
+                min-height: 100px;
+                object-fit: cover;
+              }
+
+              .review-content {
+                margin-block: 0.2rem;
+                .name {
+                  font-size: 0.9em;
+                  margin-bottom: 0.5rem;
+                }
+                .review-text {
+                  font-size: 0.8rem;
+                }
+              }
+
+              + .review {
+                border-top: 1px solid map.get(color.$colors, neutral, 600);
+                padding-top: 1rem;
+              }
+            }
+          }
+        }
+
+        .order-success {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-direction: column;
+          height: calc(100vh - 10rem);
+          text-align: center;
+          border: 1px solid map.get(color.$colors, neutral, 600);
+          border-radius: 10px;
+          .title {
+            margin-block: 1.3rem;
+            color: map.get(color.$colors, primary, base);
+            font-weight: bold;
+          }
+          .caption {
+            margin-block: 1rem;
+          }
+
+          img {
+            width: 150px;
+            height: auto;
+          }
+
+          .confirmation {
+            color: map.get(color.$colors, primary, base);
+          }
+        }
+
+        .product-not-found {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-direction: column;
+          height: calc(100vh - 10rem);
+          text-align: center;
+          border: 1px solid map.get(color.$colors, neutral, 600);
+          border-radius: 10px;
+          .title {
+            margin-block: 1.3rem;
+            color: map.get(color.$colors, primary, base);
+            font-weight: bold;
+          }
+        }
+      }
+    }
+  }
+}

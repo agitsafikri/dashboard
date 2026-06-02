@@ -1,0 +1,16 @@
+@use 'color';
+@use 'sass:map';
+// box sizing
+@each $value in border-box, content-box {
+  .box-sizing-#{$value} {
+    box-sizing: $value;
+  }
+}
+
+// box shadow
+@mixin boxShadow($horizontal, $vertical: 0, $blur: 0, $spread: 0, $color: 'black', $colorType: 'base') {
+  box-shadow: #{$horizontal} #{$vertical} #{$blur} #{$spread} map.get(color.$colors, $color, $colorType);
+}
+.box-shadow-1 {
+  @include boxShadow(1px, 1px, 1px, 1px);
+}
