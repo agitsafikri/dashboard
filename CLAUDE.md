@@ -101,3 +101,20 @@ types.ts      # TypeScript types (where applicable)
 ```
 
 Shared/generic UI components live in `src/components/common/`. The `src/functions/` directory holds pure utility functions (formatting, table helpers, etc.).
+
+Read these documents before implementing any feature:
+
+- docs/project-overview.md
+- docs/architecture.md
+- docs/business-modules.md
+- docs/api-mapping.md
+- docs/api-reference.md
+- docs/component-inventory.md
+- docs/ui-flow.md
+
+## Coding Rules
+
+- Reuse existing components.
+- Do not duplicate API services.
+- Follow existing folder structure.
+- Do not introduce new state management libraries.

@@ -3,6 +3,7 @@ import accountCogOutline from 'icons/AccountCogOutline.vue';
 import officeBuildingCogOutline from 'icons/OfficeBuildingCogOutline.vue';
 import cloudCogOutline from 'icons/CloudCogOutline.vue';
 import whatsapp from 'icons/Whatsapp.vue';
+import shieldOffOutline from 'icons/ShieldOffOutline.vue';
 
 const settingsMenu = [
   {
@@ -29,6 +30,12 @@ const settingsMenu = [
     icon: 'whatsapp',
     caption: 'Tambah, hapus, atau ubah Whatsapp Business',
   },
+  {
+    title: 'Block IP',
+    route: { name: 'pengaturan-block-ip' },
+    icon: 'shield-off-outline',
+    caption: 'Kelola daftar IP yang diblokir',
+  },
 ];
 </script>
 
@@ -45,6 +52,7 @@ const settingsMenu = [
             v-if="setting.icon === 'office-building-cog-outline'" />
           <cloudCogOutline v-if="setting.icon === 'cloud-cog-outline'" />
           <whatsapp v-if="setting.icon === 'whatsapp'" />
+          <shieldOffOutline v-if="setting.icon === 'shield-off-outline'" />
         </div>
         <div>
           <div class="title fw-bold primary">
