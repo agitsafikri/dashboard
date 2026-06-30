@@ -5,6 +5,7 @@ export const initTemplateChat = () => ({
   idWorkspace: null,
   namaTemplate: '',
   content: '',
+  mediaLink: null as string | null,
 });
 export const initInfoTemplateChat = () => ({
   namaTemplate: { type: 'info', message: '' },
@@ -61,6 +62,18 @@ export const useTemplateChatStore = defineStore('templateChatStore', {
         const response: any = await getData('api_url', `${prefix}/delete`, {
           id: id,
         });
+        alertStore.setAlert(response.data.message, 'success');
+        return response.data;
+      } catch (err: any) {
+        alertStore.setAlert(err.response?.data?.message || 'Jaringan Bermasalah', 'danger');
+        return errorHelper(err);
+      }
+    },
+    async onUploadMedia(file: any): Promise<any> {
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        const response: any = await uploadData('api_url', 'master/saktiform-media', formData);
         alertStore.setAlert(response.data.message, 'success');
         return response.data;
       } catch (err: any) {

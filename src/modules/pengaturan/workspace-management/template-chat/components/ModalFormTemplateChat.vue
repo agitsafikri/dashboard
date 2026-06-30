@@ -21,16 +21,27 @@ const emit = defineEmits(['close', 'submited']);
 const templateChatStore = useTemplateChatStore();
 const alertStore = useAlertStore();
 const loading = ref<string | null>(null);
+const mediaFile = ref<any>(null);
 const route = useRoute();
 const idWorkspace = props.workspaceId || (route.params.id as string);
 
 const closeModal = () => {
   emit('close');
   templateChatStore.resetInfo();
+  mediaFile.value = null;
 };
 
 const getDetailData = async () => {
   await templateChatStore.onDetail(templateChatStore.item.id!);
+  if (templateChatStore.item.mediaLink) {
+    mediaFile.value = {
+      url: templateChatStore.item.mediaLink,
+      name: 'media',
+      size: 0,
+      type: 'image/jpeg',
+      file: null,
+    };
+  }
 };
 
 const validateData = () => {
@@ -69,9 +80,24 @@ const submitData = async () => {
     return;
   }
 
+  let mediaLink: string | null = null;
+  if (mediaFile.value) {
+    if (!mediaFile.value.file) {
+      mediaLink = mediaFile.value.url;
+    } else {
+      const uploadResponse = await templateChatStore.onUploadMedia(mediaFile.value.file);
+      if (!uploadResponse.success) {
+        loading.value = null;
+        return;
+      }
+      mediaLink = uploadResponse.data;
+    }
+  }
+
   const payload = {
     ...templateChatStore.item,
     idWorkspace: idWorkspace,
+    mediaLink: mediaLink,
   };
 
   const response = await templateChatStore.onStore(payload);
@@ -123,6 +149,17 @@ onMounted(() => {
           :message-type="templateChatStore.info.content.type"
           :message="templateChatStore.info.content.message"
           placeholder="Tulis pesan..." />
+        <FileUpload
+          class="m-8-top"
+          label="Media"
+          field-id="media-upload"
+          :file="mediaFile || {}"
+          :width="240"
+          :height="140"
+          :size="5242880"
+          accepted-files=".jpg, .jpeg, .png, .gif, .mp4"
+          @on-upload="mediaFile = $event"
+          @on-reset="mediaFile = null" />
         <p class="fw-bold m-8-top">Variabel yang tersedia</p>
         <div
           class="chat-variable-group d-flex flex-wrap-wrap gap-8 m-8-top justify-content-start">
