@@ -42,6 +42,14 @@ const baseMenus: Menu[] = [
     isActive: false,
   },
   {
+    icon: 'message-text-outline',
+    label: 'Template Chat',
+    route: {
+      name: 'template-chat',
+    },
+    isActive: false,
+  },
+  {
     icon: 'cog-outline',
     label: 'Pengaturan',
     route: {
@@ -84,17 +92,18 @@ export const useSidebarStore = defineStore('sidebarStore', {
     },
     setMenus(role: string) {
       if (role === 'OWNER') {
-        this.menus = ownerMenus;
+        this.menus = ownerMenus.map((m) => ({ ...m }));
       } else if (role === 'ADMIN') {
-        this.menus = adminMenus;
+        this.menus = adminMenus.map((m) => ({ ...m }));
       } else if (role === 'CUSTOMER_SERVICE') {
-        this.menus = csMenus;
+        this.menus = csMenus.map((m) => ({ ...m }));
       }
     },
   },
   persist: {
     key: 'sidebar',
     storage: window.localStorage,
+    paths: ['isSidebarOpen', 'isSidebarActionOpen'],
   },
 });
 

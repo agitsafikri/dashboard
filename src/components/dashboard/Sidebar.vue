@@ -4,6 +4,7 @@ import chevronLeft from 'icons/ChevronLeft.vue';
 import chevronRight from 'icons/ChevronRight.vue';
 import cogOutline from 'icons/CogOutline.vue';
 import forumOutline from 'icons/ForumOutline.vue';
+import messageTextOutline from 'icons/MessageTextOutline.vue';
 import inboxOutline from 'icons/InboxOutline.vue';
 import menuDown from 'icons/MenuDown.vue';
 import officeBuildingOutline from 'icons/OfficeBuildingOutline.vue';
@@ -115,6 +116,7 @@ onMounted(() => {
               <cart-outline v-if="menu.icon === 'cart-outline'" />
               <forum-outline v-if="menu.icon === 'forum-outline'" />
               <inbox-outline v-if="menu.icon === 'inbox-outline'" />
+              <messageTextOutline v-if="menu.icon === 'message-text-outline'" />
               <cog-outline v-if="menu.icon === 'cog-outline'" />
             </div>
             <div class="label">

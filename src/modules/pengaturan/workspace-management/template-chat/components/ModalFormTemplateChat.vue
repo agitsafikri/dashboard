@@ -11,6 +11,10 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  workspaceId: {
+    type: String,
+    default: '',
+  },
 });
 
 const emit = defineEmits(['close', 'submited']);
@@ -18,7 +22,7 @@ const templateChatStore = useTemplateChatStore();
 const alertStore = useAlertStore();
 const loading = ref<string | null>(null);
 const route = useRoute();
-const idWorkspace = route.params.id as string;
+const idWorkspace = props.workspaceId || (route.params.id as string);
 
 const closeModal = () => {
   emit('close');

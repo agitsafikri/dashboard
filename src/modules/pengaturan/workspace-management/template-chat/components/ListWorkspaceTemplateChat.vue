@@ -3,8 +3,12 @@ import squareEditOutline from 'icons/SquareEditOutline.vue';
 import deleteOutline from 'icons/DeleteOutline.vue';
 import plus from 'icons/Plus.vue';
 
+const props = defineProps({
+  workspaceId: { type: String, default: '' },
+});
+
 const route = useRoute();
-const idWorkspace = route.params.id as string;
+const idWorkspace = props.workspaceId || (route.params.id as string);
 const responsiveStore = useResponsiveStore();
 const templateChatStore = useTemplateChatStore();
 const loading = ref<string | null>(null);
@@ -132,6 +136,7 @@ onMounted(() => {
       v-if="modal === 'add' || modal === 'edit'"
       :visible="modal === 'add' || modal === 'edit'"
       :modal="modal!"
+      :workspace-id="idWorkspace"
       @close="closeModal()"
       @submited="getListTemplate()" />
 

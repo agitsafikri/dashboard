@@ -19,6 +19,7 @@ export const moduleConfig = async (app: any) => {
 
   router.beforeEach(async (to: any, from: any, next: any) => {
     const store = useAuthStore();
+    const sidebarStore = useSidebarStore();
     const headerStore = useHeaderStore();
     const { isLoggedIn } = store;
     if (to.meta.requiredAuth === 1 && !isLoggedIn) {
@@ -30,6 +31,9 @@ export const moduleConfig = async (app: any) => {
       !to.meta.rolePermission.includes(store.user.role)
     ) {
       return next({ name: 'not-found' });
+    }
+    if (isLoggedIn && store.user.role && sidebarStore.menus.length === 0) {
+      sidebarStore.setMenus(store.user.role);
     }
     headerStore.setBreadcrumb(to.meta.breadcrumb || []);
     return next();
