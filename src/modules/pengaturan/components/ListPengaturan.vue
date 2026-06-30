@@ -4,6 +4,7 @@ import officeBuildingCogOutline from 'icons/OfficeBuildingCogOutline.vue';
 import cloudCogOutline from 'icons/CloudCogOutline.vue';
 import whatsapp from 'icons/Whatsapp.vue';
 import shieldOffOutline from 'icons/ShieldOffOutline.vue';
+import mapMarkerOffOutline from 'icons/MapMarkerOffOutline.vue';
 
 const settingsMenu = [
   {
@@ -36,6 +37,12 @@ const settingsMenu = [
     icon: 'shield-off-outline',
     caption: 'Kelola daftar IP yang diblokir',
   },
+  {
+    title: 'Disable Provinsi',
+    route: { name: 'pengaturan-disable-provinsi' },
+    icon: 'map-marker-off-outline',
+    caption: 'Kelola daftar provinsi yang dinonaktifkan',
+  },
 ];
 </script>
 
@@ -53,6 +60,7 @@ const settingsMenu = [
           <cloudCogOutline v-if="setting.icon === 'cloud-cog-outline'" />
           <whatsapp v-if="setting.icon === 'whatsapp'" />
           <shieldOffOutline v-if="setting.icon === 'shield-off-outline'" />
+          <mapMarkerOffOutline v-if="setting.icon === 'map-marker-off-outline'" />
         </div>
         <div>
           <div class="title fw-bold primary">
