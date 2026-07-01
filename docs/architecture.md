@@ -67,11 +67,16 @@ src/
 │   │   ├── index.vue           # /produk (name: produk)
 │   │   ├── [id].vue            # /produk/:id (name: edit-produk)
 │   │   └── tambah-produk.vue   # /produk/tambah-produk (name: tambah-produk)
+│   ├── template-chat/
+│   │   └── index.vue           # /template-chat (name: template-chat) — sidebar shortcut
+│   ├── campaign/
+│   │   └── index.vue           # /campaign (name: campaign) — Chat > Campaign sub-menu
 │   └── pengaturan/
 │       ├── index.vue           # /pengaturan (name: pengaturan) — OWNER only
 │       ├── user/               # /pengaturan/user
 │       ├── whatsapp-business/  # /pengaturan/whatsapp-business
 │       ├── model-ai/           # /pengaturan/model-ai
+│       ├── disable-provinsi/   # /pengaturan/disable-provinsi — OWNER only
 │       └── workspace/
 │           ├── index.vue       # /pengaturan/workspace
 │           └── [id].vue        # /pengaturan/workspace/:id
@@ -110,6 +115,7 @@ src/
         ├── components/ListPengaturan.vue
         ├── user-management/    # ListUserManagement + userStore
         ├── whatsapp-business/  # ListWhatsappBusiness + whatsappStore
+        ├── province-exception/ # ListProvinceException + provinceExceptionStore
         └── workspace-management/
             ├── components/     # ListWorkspaceManagement, DetailWorkspace
             ├── stores/workspaceStores.ts
@@ -201,6 +207,7 @@ All stores use the **Options API style** of `defineStore`. Two stores are persis
 | `useDomainStore` | No | — | Domain list per workspace |
 | `useGudangStore` | No | — | Warehouse (gudang) list per workspace |
 | `useTemplateChatStore` | No | — | Chat template list per workspace |
+| `useProvinceExceptionStore` | No | — | Blocked provinces list + available provinces for picker |
 | `useLocationStore` (chat) | No | — | Province/city/district dropdown data for order address |
 | `useLocationStore` (gudang) | No | — | Province/city/district dropdown data for warehouse address |
 | `useOrderStore` | No | — | Order detail + order logs for chat-side order view |
@@ -325,10 +332,15 @@ Every route change:
 
 ### Role-Based Menu Filtering
 
-`useSidebarStore.setMenus(role)` called once at login:
-- `OWNER` → all 5 menus (Dashboard, Produk, Pesanan, Chat, Pengaturan)
-- `ADMIN` → 4 menus (Pengaturan excluded)
-- `CUSTOMER_SERVICE` → 4 menus (Pengaturan excluded)
+`useSidebarStore.setMenus(role)` called at login and on first navigation of each session (via `router.beforeEach` when `sidebarStore.menus.length === 0`). The `menus` array is NOT persisted to localStorage — it is rebuilt from source code each session to stay current.
+
+Chat is a **parent group** with three sub-menus: Inbox (`/chat`), Template Chat (`/template-chat`), Campaign (`/campaign`).
+
+- `OWNER` → 5 top-level items: Dashboard, Produk, Pesanan, Chat (group), Pengaturan
+- `ADMIN` → 4 items (Pengaturan excluded)
+- `CUSTOMER_SERVICE` → 4 items (Pengaturan excluded)
+
+Parent group highlighting: `isActive = !isOpen && hasActiveChild` — the Chat parent highlights when collapsed with an active child, and is unhighlighted when expanded.
 
 The route-level `rolePermission` guard provides a second layer — even if a user navigates directly to `/pengaturan`, the guard redirects them to `not-found`.
 
@@ -472,6 +484,8 @@ Every page file follows the same three-block structure:
 | `/chat/detail-pesanan/:id` | `pages/chat/[id].vue` | dashboardLayout | 1 | All |
 | `/chat/tambah-pesanan` | `pages/chat/tambah-pesanan/index.vue` | dashboardLayout | 1 | All |
 | `/chat/edit-pesanan` | `pages/chat/edit-pesanan/index.vue` | dashboardLayout | 1 | All |
+| `/template-chat` | `pages/template-chat/index.vue` | dashboardLayout | 1 | — |
+| `/campaign` | `pages/campaign/index.vue` | dashboardLayout | 1 | — |
 | `/pesanan` | `pages/pesanan/index.vue` | dashboardLayout | 1 | — |
 | `/pesanan/abandoned-cart` | `pages/pesanan/abandoned-cart.vue` | dashboardLayout | 1 | — |
 | `/produk` | `pages/produk/index.vue` | dashboardLayout | 1 | — |
@@ -483,6 +497,7 @@ Every page file follows the same three-block structure:
 | `/pengaturan/model-ai` | `pages/pengaturan/model-ai/index.vue` | dashboardLayout | 1 | — |
 | `/pengaturan/workspace` | `pages/pengaturan/workspace/index.vue` | dashboardLayout | 1 | — |
 | `/pengaturan/workspace/:id` | `pages/pengaturan/workspace/[id].vue` | dashboardLayout | 1 | — |
+| `/pengaturan/disable-provinsi` | `pages/pengaturan/disable-provinsi/index.vue` | dashboardLayout | 1 | OWNER |
 
 ---
 

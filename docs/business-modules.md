@@ -63,7 +63,9 @@ Both endpoints accept `startDate` and `endDate` query parameters. A `watch` on t
 
 ---
 
-## 3. Chat
+## 3. Chat (Inbox sub-menu — `/chat`)
+
+> This section covers the **Inbox** sub-menu (`/chat`). The sidebar "Chat" entry is a parent group containing three sub-menus: **Inbox** (route: `chat`, path `/chat`), **Template Chat** (route: `template-chat`, path `/template-chat`), and **Campaign** (route: `campaign`, path `/campaign`).
 
 ### Purpose
 Manages real-time WhatsApp conversations. Agents can view assigned and unassigned conversation queues, read message history, send text and file messages, use quick-chat templates, link orders to conversations, create new orders, edit existing orders, and take over unassigned chats.
@@ -252,7 +254,7 @@ All called through `useProdukStore`:
 
 ## 6. Pengaturan (Settings)
 
-The Settings section is only accessible to the `OWNER` role. It is divided into four sub-sections, each navigated to from the `ListPengaturan` index component.
+The Settings section is only accessible to the `OWNER` role. It is divided into five sub-sections, each navigated to from the `ListPengaturan` index component.
 
 ---
 
@@ -311,7 +313,7 @@ Create and configure workspaces. Each workspace has sub-configuration for: assig
 | `ListWorkspaceDomain` | `workspace-management/domain/components/` | Lists checkout domains with upsert/delete |
 | `ModalFormDomain` | `workspace-management/domain/components/` | Create/edit domain form |
 | `ListWorkspaceTemplateChat` | `workspace-management/template-chat/components/` | Lists chat templates with create/edit/delete |
-| `ModalFormTemplateChat` | `workspace-management/template-chat/components/` | Create/edit template with variable picker |
+| `ModalFormTemplateChat` | `workspace-management/template-chat/components/` | Create/edit template with variable picker, optional media attachment upload, and a `workspaceId` prop (falls back to `route.params.id`). A `FileUpload` input allows attaching an optional media file; the file is uploaded to `POST /master/saktiform-media`, which returns a URL stored as `mediaLink` in the template payload. |
 
 #### Related APIs
 Called through `useWorkspaceStore`, `useGudangStore`, `useDomainStore`, `useTemplateChatStore`, `useLocationStore` (gudang), and `useUserStore`:
@@ -423,3 +425,53 @@ Called through `useMasterStore`:
 
 #### Dependencies on Other Modules
 - **Chat** — the AI key stored here is used server-side to power the `generateQuickChatMessage` call in `chatStore`, but there is no direct frontend dependency beyond sharing the same API base URL.
+
+---
+
+### 6.5 Disable Provinsi
+
+#### Purpose
+Block specific provinces so they are excluded from the active workspace's checkout flow. Owners can view currently blocked provinces, add new ones via bulk multi-select, and unblock them one at a time.
+
+#### Main Pages
+| Route | File |
+|---|---|
+| `/pengaturan/disable-provinsi` | `src/pages/pengaturan/disable-provinsi/index.vue` |
+
+#### Components
+- `ListProvinceException` — table of blocked provinces with bulk-add modal (MultipleSelectCustom) and per-row unblock confirm modal
+
+#### Related APIs
+All called through `useProvinceExceptionStore`:
+
+| Action | Method | Endpoint |
+|---|---|---|
+| Fetch blocked provinces | GET | `/master/province/blocked` |
+| Fetch available provinces | GET | `/location/province` (reused) |
+| Block provinces (bulk) | POST | `/master/province/block` |
+| Unblock a province | POST | `/master/province/unblock` |
+
+#### Dependencies on Other Modules
+- **Auth** — none beyond the route guard (OWNER-only)
+- **Location** — reuses `/location/province` to populate the available provinces multi-select
+
+---
+
+## 7. Campaign
+
+### Purpose
+Placeholder module for campaign management. The sidebar sub-menu entry "Campaign" (under the Chat group) routes here. Feature content is pending implementation.
+
+### Main Pages
+| Route | File |
+|---|---|
+| `/campaign` | `src/pages/campaign/index.vue` |
+
+### Components
+None yet — page renders a placeholder.
+
+### Related APIs
+None yet.
+
+### Dependencies on Other Modules
+- **Auth** — reads `activeWorkspace.id` (will be used when implemented)

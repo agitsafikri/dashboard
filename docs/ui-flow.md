@@ -15,6 +15,8 @@ All navigation is handled by Vue Router 4 with file-based routing via `vite-plug
 | `detail-pesanan` | `/chat/detail-pesanan/:id` | dashboardLayout | 1 | OWNER, ADMIN, CS |
 | `tambah-pesanan` | `/chat/tambah-pesanan` | dashboardLayout | 1 | OWNER, ADMIN, CS |
 | `edit-pesanan` | `/chat/edit-pesanan/:id` | dashboardLayout | 1 | OWNER, ADMIN, CS |
+| `template-chat` | `/template-chat` | dashboardLayout | 1 | OWNER, ADMIN, CS |
+| `campaign` | `/campaign` | dashboardLayout | 1 | OWNER, ADMIN, CS |
 | `pesanan` | `/pesanan` | dashboardLayout | 1 | OWNER, ADMIN, CS |
 | `abandoned-cart` | `/pesanan/abandoned-cart` | dashboardLayout | 1 | OWNER, ADMIN, CS |
 | `produk` | `/produk` | dashboardLayout | 1 | OWNER, ADMIN, CS |
@@ -26,6 +28,7 @@ All navigation is handled by Vue Router 4 with file-based routing via `vite-plug
 | `pengaturan-model-ai` | `/pengaturan/model-ai` | dashboardLayout | 1 | **OWNER only** |
 | `pengaturan-workspace` | `/pengaturan/workspace` | dashboardLayout | 1 | **OWNER only** |
 | `detail-workspace` | `/pengaturan/workspace/:id` | dashboardLayout | 1 | **OWNER only** |
+| `pengaturan-disable-provinsi` | `/pengaturan/disable-provinsi` | dashboardLayout | 1 | **OWNER only** |
 
 ---
 
@@ -42,13 +45,20 @@ Guards are evaluated on every route change in [src/auth.ts](../src/auth.ts):
 
 ## Sidebar Navigation
 
-The sidebar menu list is set once at login by `useSidebarStore.setMenus(role)` and persisted to `localStorage` under key `'sidebar'`.
-
 | Role | Available menus |
 |---|---|
-| `OWNER` | Dashboard, Produk, Pesanan, Chat, Pengaturan |
-| `ADMIN` | Dashboard, Produk, Pesanan, Chat |
-| `CUSTOMER_SERVICE` | Dashboard, Produk, Pesanan, Chat |
+| `OWNER` | Dashboard, Produk, Pesanan, Chat (group), Pengaturan |
+| `ADMIN` | Dashboard, Produk, Pesanan, Chat (group) |
+| `CUSTOMER_SERVICE` | Dashboard, Produk, Pesanan, Chat (group) |
+
+The **Chat** menu is a collapsible parent group with three sub-menu items:
+- **Inbox** → `/chat` (route: `chat`)
+- **Template Chat** → `/template-chat` (route: `template-chat`)
+- **Campaign** → `/campaign` (route: `campaign`)
+
+When the Chat group is **collapsed** and a child route is active, the Chat parent item is highlighted. When expanded, only the active child is highlighted.
+
+The sidebar menu list is **not persisted** to localStorage — it is rebuilt from source code by `useSidebarStore.setMenus(role)` on every session start (called at login and in `beforeEach` when `menus.length === 0`).
 
 The sidebar also contains a workspace switcher. Selecting a different workspace calls `authStore.setActiveWorkspace(workspace)`, resets the sidebar menu, and redirects to `beranda`.
 
@@ -343,7 +353,8 @@ incoming STOMP frame on /topic/chatroom/{conversationId}
         ├── Card: User Management → router.push({ name: 'pengaturan-user' })
         ├── Card: Workspace Management → router.push({ name: 'pengaturan-workspace' })
         ├── Card: Model AI → router.push({ name: 'pengaturan-model-ai' })
-        └── Card: WhatsApp Business → router.push({ name: 'pengaturan-whatsapp' })
+        ├── Card: WhatsApp Business → router.push({ name: 'pengaturan-whatsapp' })
+        └── Card: Disable Provinsi → router.push({ name: 'pengaturan-disable-provinsi' })
 ```
 
 ### User Management
@@ -450,9 +461,56 @@ incoming STOMP frame on /topic/chatroom/{conversationId}
   └── "Simpan" button → masterStore.onStoreAI({ key })
 ```
 
+### Disable Provinsi
+
+```
+/pengaturan/disable-provinsi  (pengaturan-disable-provinsi) — OWNER only
+  └── ListProvinceException component
+        ├── onMounted: provinceExceptionStore.onGetBlocked()
+        ├── Table: kolom provinceName, aksi (unblock)
+        │
+        ├── "Tambah Provinsi" button → opens bulk-add modal
+        │     ├── provinceExceptionStore.onGetAvailable() loads province list
+        │     ├── MultipleSelectCustom: select one or more provinces to block
+        │     └── submit → provinceExceptionStore.onBlock([...ids]) → refetch
+        │
+        └── Row action: Unblock → ConfirmModal
+              └── confirm → provinceExceptionStore.onUnblock(id) → refetch
+```
+
 ---
 
-## 8. Error / Not Found
+## 8. Template Chat (Sidebar)
+
+Template Chat is accessible from the sidebar as a sub-menu of the Chat group, and also remains accessible from `/pengaturan/workspace/:id` as a sub-tab of the workspace detail.
+
+When accessed from the sidebar at `/template-chat`, the page reads the active workspace from `authStore.user.activeWorkspace.id` and passes it as `workspaceId` prop to `ListWorkspaceTemplateChat`.
+
+```
+/template-chat  (template-chat)
+  └── ListWorkspaceTemplateChat component (workspaceId from authStore.user.activeWorkspace.id)
+        ├── onMounted: templateChatStore.onIndex({ idWorkspace })
+        ├── Table with search and pagination
+        │
+        ├── "Tambah Template" button → ModalFormTemplateChat (modal: 'add')
+        │     ├── form: namaTemplate, content, mediaLink (optional FileUpload)
+        │     │     ├── FileUpload accepts .jpg .jpeg .png .gif .mp4 up to 5 MB
+        │     │     ├── on file select → templateChatStore.onUploadMedia(file)
+        │     │     │     └── POST /master/saktiform-media → returns URL
+        │     │     └── submit → templateChatStore.onStore({ ..., mediaLink })
+        │     └── templateChatStore.onGetTemplateVariable() loads variable picker
+        │
+        ├── Row action: Edit → ModalFormTemplateChat (modal: 'edit')
+        │     ├── templateChatStore.onDetail(id) pre-fills form
+        │     ├── existing mediaLink shown in FileUpload preview
+        │     └── submit → templateChatStore.onStore({ ..., mediaLink })
+        │
+        └── Row action: Delete → ConfirmModal → templateChatStore.onDelete(id)
+```
+
+---
+
+## 9. Error / Not Found
 
 ```
 /not-found

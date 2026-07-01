@@ -4,7 +4,6 @@ import chevronLeft from 'icons/ChevronLeft.vue';
 import chevronRight from 'icons/ChevronRight.vue';
 import cogOutline from 'icons/CogOutline.vue';
 import forumOutline from 'icons/ForumOutline.vue';
-import messageTextOutline from 'icons/MessageTextOutline.vue';
 import inboxOutline from 'icons/InboxOutline.vue';
 import menuDown from 'icons/MenuDown.vue';
 import officeBuildingOutline from 'icons/OfficeBuildingOutline.vue';
@@ -39,15 +38,33 @@ const handleChangeWorkspace = (event: any) => {
   }
 };
 
+const handleParentMenuClick = (menu: any) => {
+  if (!sidebarStore.isSidebarOpen) {
+    sidebarStore.toggleSidebar();
+    menu.isOpen = true;
+  } else {
+    sidebarStore.toggleMenu(menu.label);
+  }
+};
+
 onMounted(() => {
   const activeRoute = route.name;
   const parentRoute = route.meta.parent;
   sidebarStore.isSidebarActionOpen = false;
-  sidebarStore.menus.map((menu: any) => {
-    if (menu.route.name === activeRoute || menu.route.name === parentRoute) {
-      menu.isActive = true;
-    } else {
+  sidebarStore.menus.forEach((menu: any) => {
+    if (menu.children) {
+      const activeChild = menu.children.find(
+        (c: any) => c.route?.name === activeRoute || c.route?.name === parentRoute
+      );
       menu.isActive = false;
+      menu.isOpen = !!activeChild;
+      menu.children.forEach((child: any) => {
+        child.isActive =
+          child.route?.name === activeRoute || child.route?.name === parentRoute;
+      });
+    } else {
+      menu.isActive =
+        (menu.route?.name === activeRoute || menu.route?.name === parentRoute) ?? false;
     }
   });
 });
@@ -102,28 +119,60 @@ onMounted(() => {
         </div>
       </section>
       <section class="menus">
-        <div
-          class="menu"
-          :class="{ active: menu.isActive }"
-          v-for="menu in sidebarStore.menus"
-          :key="menu.label">
-          <router-link
-            :to="menu.route"
-            @click="sidebarStore.onChangeMenu(menu)">
-            <div class="icon">
-              <view-dashboard-outline
-                v-if="menu.icon === 'view-dashboard-outline'" />
-              <cart-outline v-if="menu.icon === 'cart-outline'" />
-              <forum-outline v-if="menu.icon === 'forum-outline'" />
-              <inbox-outline v-if="menu.icon === 'inbox-outline'" />
-              <messageTextOutline v-if="menu.icon === 'message-text-outline'" />
-              <cog-outline v-if="menu.icon === 'cog-outline'" />
+        <template v-for="menu in sidebarStore.menus" :key="menu.label">
+          <!-- Parent menu with children (e.g. Chat) -->
+          <template v-if="menu.children">
+            <div
+              class="menu"
+              :class="{ active: menu.isActive }"
+              @click="handleParentMenuClick(menu)">
+              <a class="d-flex align-items-center w-p-100">
+                <div class="icon">
+                  <forum-outline v-if="menu.icon === 'forum-outline'" />
+                </div>
+                <div class="label">{{ menu.label }}</div>
+                <menu-down
+                  v-if="sidebarStore.isSidebarOpen"
+                  :style="{
+                    transform: menu.isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                    transition: 'transform 0.2s ease',
+                    marginLeft: 'auto',
+                  }" />
+              </a>
             </div>
-            <div class="label">
-              {{ menu.label }}
+            <div v-if="menu.isOpen && sidebarStore.isSidebarOpen">
+              <div
+                v-for="child in menu.children"
+                :key="child.label"
+                class="menu submenu-item"
+                :class="{ active: child.isActive }">
+                <router-link
+                  :to="child.route"
+                  @click="sidebarStore.onChangeMenu(child)">
+                  <div class="label" style="padding-left: 12px">{{ child.label }}</div>
+                </router-link>
+              </div>
             </div>
-          </router-link>
-        </div>
+          </template>
+
+          <!-- Regular menu without children -->
+          <div
+            v-else
+            class="menu"
+            :class="{ active: menu.isActive }">
+            <router-link
+              :to="menu.route"
+              @click="sidebarStore.onChangeMenu(menu)">
+              <div class="icon">
+                <view-dashboard-outline v-if="menu.icon === 'view-dashboard-outline'" />
+                <cart-outline v-if="menu.icon === 'cart-outline'" />
+                <inbox-outline v-if="menu.icon === 'inbox-outline'" />
+                <cog-outline v-if="menu.icon === 'cog-outline'" />
+              </div>
+              <div class="label">{{ menu.label }}</div>
+            </router-link>
+          </div>
+        </template>
       </section>
       <section class="hamburger">
         <chevron-left

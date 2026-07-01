@@ -3,58 +3,46 @@ import { acceptHMRUpdate, defineStore } from 'pinia';
 interface Menu {
   icon: string;
   label: string;
-  route: {
-    name: string;
-  };
+  route?: { name: string };
   isActive: boolean;
+  isOpen?: boolean;
+  children?: Menu[];
 }
+
 const baseMenus: Menu[] = [
   {
     icon: 'view-dashboard-outline',
     label: 'Dashboard',
-    route: {
-      name: 'beranda',
-    },
+    route: { name: 'beranda' },
     isActive: false,
   },
   {
     icon: 'inbox-outline',
     label: 'Produk',
-    route: {
-      name: 'produk',
-    },
+    route: { name: 'produk' },
     isActive: false,
   },
   {
     icon: 'cart-outline',
     label: 'Pesanan',
-    route: {
-      name: 'pesanan',
-    },
+    route: { name: 'pesanan' },
     isActive: false,
   },
   {
     icon: 'forum-outline',
     label: 'Chat',
-    route: {
-      name: 'chat',
-    },
     isActive: false,
-  },
-  {
-    icon: 'message-text-outline',
-    label: 'Template Chat',
-    route: {
-      name: 'template-chat',
-    },
-    isActive: false,
+    isOpen: false,
+    children: [
+      { icon: '', label: 'Inbox', route: { name: 'chat' }, isActive: false },
+      { icon: '', label: 'Template Chat', route: { name: 'template-chat' }, isActive: false },
+      { icon: '', label: 'Campaign', route: { name: 'campaign' }, isActive: false },
+    ],
   },
   {
     icon: 'cog-outline',
     label: 'Pengaturan',
-    route: {
-      name: 'pengaturan',
-    },
+    route: { name: 'pengaturan' },
     isActive: false,
   },
 ];
@@ -62,6 +50,12 @@ const baseMenus: Menu[] = [
 const ownerMenus = [...baseMenus];
 const adminMenus = [...baseMenus].filter((menu) => menu.label !== 'Pengaturan');
 const csMenus = [...baseMenus].filter((menu) => menu.label !== 'Pengaturan');
+
+const deepCopyMenus = (menus: Menu[]): Menu[] =>
+  menus.map((m) => ({
+    ...m,
+    children: m.children ? m.children.map((c) => ({ ...c })) : undefined,
+  }));
 
 export const useSidebarStore = defineStore('sidebarStore', {
   state: () => {
@@ -81,22 +75,36 @@ export const useSidebarStore = defineStore('sidebarStore', {
     toggleSidebarAction() {
       this.isSidebarActionOpen = !this.isSidebarActionOpen;
     },
+    toggleMenu(label: string) {
+      const menu = this.menus.find((m: any) => m.label === label) as any;
+      if (!menu) return;
+      menu.isOpen = !menu.isOpen;
+      const hasActiveChild = menu.children?.some((c: any) => c.isActive) ?? false;
+      menu.isActive = !menu.isOpen && hasActiveChild;
+    },
     onChangeMenu(selectedMenu: any) {
       this.menus.forEach((menu: any) => {
-        if (menu.label === selectedMenu.label) {
-          menu.isActive = true;
-        } else {
+        if (menu.children) {
+          const isChildSelected = menu.children.some(
+            (c: any) => c.label === selectedMenu.label
+          );
           menu.isActive = false;
+          if (isChildSelected) menu.isOpen = true;
+          menu.children.forEach((child: any) => {
+            child.isActive = child.label === selectedMenu.label;
+          });
+        } else {
+          menu.isActive = menu.label === selectedMenu.label;
         }
       });
     },
     setMenus(role: string) {
       if (role === 'OWNER') {
-        this.menus = ownerMenus.map((m) => ({ ...m }));
+        this.menus = deepCopyMenus(ownerMenus);
       } else if (role === 'ADMIN') {
-        this.menus = adminMenus.map((m) => ({ ...m }));
+        this.menus = deepCopyMenus(adminMenus);
       } else if (role === 'CUSTOMER_SERVICE') {
-        this.menus = csMenus.map((m) => ({ ...m }));
+        this.menus = deepCopyMenus(csMenus);
       }
     },
   },

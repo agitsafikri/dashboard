@@ -1344,7 +1344,7 @@ Mapped to `[{ name, value }]`
 
 **Response `data`** — template object matching `initTemplateChat()` shape:
 ```json
-{ "id": "any", "idWorkspace": "any", "namaTemplate": "string", "content": "string" }
+{ "id": "any", "idWorkspace": "any", "namaTemplate": "string", "content": "string", "mediaLink": "string | null" }
 ```
 
 ---
@@ -1358,7 +1358,7 @@ Mapped to `[{ name, value }]`
 
 **Request body**
 ```json
-{ "id": "any | null", "idWorkspace": "any", "namaTemplate": "string", "content": "string" }
+{ "id": "any | null", "idWorkspace": "any", "namaTemplate": "string", "content": "string", "mediaLink": "string | null" }
 ```
 
 **Response** — `{ success: boolean, message: string }`
@@ -1395,6 +1395,75 @@ id: any
 [{ "field": "string", "placeholder": "string" }]
 ```
 Mapped to `[{ name: field, value: placeholder }]`
+
+---
+
+### POST `/master/saktiform-media`
+| Field | Value |
+|---|---|
+| **Module** | Pengaturan / Template Chat |
+| **Store** | `useTemplateChatStore` → `onUploadMedia()` |
+| **Used in** | `src/modules/pengaturan/workspace-management/template-chat/components/ModalFormTemplateChat.vue` (media upload) |
+
+**Request** — `multipart/form-data`
+```
+file: File
+```
+
+**Response `data`**
+```
+string  (the uploaded media URL)
+```
+
+---
+
+## Pengaturan — Province Exception
+
+### GET `/master/province/blocked`
+| Field | Value |
+|---|---|
+| **Module** | Pengaturan / Disable Provinsi |
+| **Store** | `useProvinceExceptionStore` → `onGetBlocked()` |
+| **Used in** | `src/modules/pengaturan/province-exception/components/ListProvinceException.vue` |
+
+**Request** — none
+
+**Response `data`** — array or Spring Page object (frontend handles both shapes)
+```json
+[{ "id": "any", "provinceName": "string" }]
+```
+
+---
+
+### POST `/master/province/block`
+| Field | Value |
+|---|---|
+| **Module** | Pengaturan / Disable Provinsi |
+| **Store** | `useProvinceExceptionStore` → `onBlock()` |
+| **Used in** | `src/modules/pengaturan/province-exception/components/ListProvinceException.vue` (bulk add modal) |
+
+**Request body** — array of province IDs
+```json
+[number]
+```
+
+**Response** — `{ success: boolean, message: string }`
+
+---
+
+### POST `/master/province/unblock`
+| Field | Value |
+|---|---|
+| **Module** | Pengaturan / Disable Provinsi |
+| **Store** | `useProvinceExceptionStore` → `onUnblock()` |
+| **Used in** | `src/modules/pengaturan/province-exception/components/ListProvinceException.vue` (unblock action) |
+
+**Request body** — array with a single province ID
+```json
+[number]
+```
+
+**Response** — `{ success: boolean, message: string }`
 
 ---
 
@@ -1535,3 +1604,4 @@ Mapped to `[{ name: formatPhoneNumber(phoneNumber), value: id }]`
 - **`/master/facebook-pixel` and `/master/google-gtm`**: Actions exist in `useMasterStore` but are not called from any page in the current implementation.
 - **`/workspace/{id}/dashboard-pendapatan`**: Action exists in `useWorkspaceStore` (`onGetDashboardPendapatan`) but is not called from any page in the current implementation.
 - **`/chat/status`**: `fetchChatStatus()` exists in `useChatStore` but is not called from any component in the current implementation.
+- **`/master/province/blocked`, `/master/province/block`, `/master/province/unblock`**: Province Exception endpoints. The frontend uses defensive mapping for the blocked list: `Array.isArray(data) ? data : (data?.content ?? [])` to handle both flat array and Spring Page responses.
