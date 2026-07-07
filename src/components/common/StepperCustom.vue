@@ -17,14 +17,16 @@ const props = withDefaults(defineProps<propsInterface>(), {
       <div v-for="(i, index) in props.item" :key="`step-${index}`" class="d-flex align-items-center">
         <div>
           <div class="d-flex align-items-center justify-content-center">
-            <div class="border-rounded p-10-left p-10-right p-2-top p-2-bottom" :class="activeId === index + 1 ? 'bg-success' : 'bg-secondary-lighter'">
-              <p class="color-white">
+            <div
+              class="border-rounded p-10-left p-10-right p-2-top p-2-bottom"
+              :class="activeId === index + 1 ? 'bg-success' : 'bg-secondary-lighter'">
+              <p :class="activeId === index + 1 ? 'color-white fw-bold' : 'color-secondary'">
                 {{ index + 1 }}
               </p>
             </div>
           </div>
           <div class="center-text m-16-top">
-            <p :class="activeId === index + 1 ? 'fw-bold color-success' : ''">
+            <p :class="activeId === index + 1 ? 'fw-bold color-success' : 'color-secondary'">
               {{ i }}
             </p>
           </div>

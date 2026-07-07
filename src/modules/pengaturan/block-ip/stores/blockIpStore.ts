@@ -1,6 +1,4 @@
 import { defineStore, acceptHMRUpdate } from 'pinia';
-import { getData, postData } from '~/apiConfig/method';
-import { useAlertStore } from '~/stores/alertStore';
 
 export const initBlockIp = () => ({
   id: null as any,
@@ -62,7 +60,7 @@ export const useBlockIpStore = defineStore('blockIpStore', {
     async onDelete(id: any): Promise<any> {
       const alertStore = useAlertStore();
       try {
-        const response: any = await getData('api_url', `${prefix}/delete`, { id });
+        const response: any = await postData('api_url', `${prefix}/delete`, { id });
         alertStore.setAlert(response.data.message, 'success');
         return response.data;
       } catch (err: any) {

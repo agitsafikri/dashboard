@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import alertOutline from 'icons/AlertOutline.vue'
 interface propsInterface {
   title: string;
   action: string;
@@ -41,9 +42,7 @@ const emits = defineEmits(['closeModal', 'onAction']);
           v-if="!props.showTooltip"
           class="text-align-left p-20 bg-warning m-20-top d-flex align-items-center justify-content-center">
           <div>
-            <img
-              class="m-8-right"
-              src="@/images/icons/light/danger-triangle.svg" />
+            <alert-outline class="m-8-right warning" />
           </div>
           <div class="m-10-left">
             <slot name="tooltip" />

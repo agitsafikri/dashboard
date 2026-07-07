@@ -27,6 +27,7 @@ const generateRoute = (r: any) => {
 </script>
 
 <template>
+  <div>
   <div class="breadcrumbs d-flex align-items-center m-16-y flex-wrap-wrap">
     <div
       v-for="(menu, index) in headerStore.breadcrumb"
@@ -47,4 +48,5 @@ const generateRoute = (r: any) => {
     </div>
   </div>
   <slot />
+  </div>
 </template>

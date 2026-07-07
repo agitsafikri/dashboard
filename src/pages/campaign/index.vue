@@ -1,15 +1,17 @@
 <script setup lang="ts">
+// page
 </script>
 
 <template>
   <DashboardContent>
-    <div>Campaign</div>
+    <CampaignList />
   </DashboardContent>
 </template>
 
 <route lang="yaml">
 name: campaign
 meta:
+  parent: chat
   layout: dashboardLayout
   requiredAuth: 1
   breadcrumb:

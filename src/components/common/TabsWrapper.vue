@@ -32,28 +32,18 @@ const tabChange = (tab: Ttab): void => {
 </script>
 
 <template>
-  <div class="tabs">
-    <!-- <SelectCustom
-			v-if="resposiveStore.isMobile"
-			:show="showSelect === 'tab-content'"
-			:list="props.tabs"
-			:ro-value="selectedTitle"
-			@mouseleave="showSelect.value = null"
-			@on-click="showSelect = 'tab-content'"
-			@select="tabChange($event)"
-		>
-			<template #autocompleteitem="prop">
-				{{ prop.data.title }}
-			</template>
-		</SelectCustom> -->
-    <ul class="tabs-list">
-      <li
-        v-for="tab in props.tabs"
-        :key="tab.title"
-        :class="tab.title === selectedTitle ? 'selected' : ''"
-        @click="tabChange(tab)">
-        {{ tab.title }}
-      </li>
-    </ul>
+  <div class="d-flex">
+    <ButtonCustom
+      v-for="(tab, index) in props.tabs"
+      :key="tab.title"
+      color="primary"
+      :type="tab.title === selectedTitle ? '' : 'outline'"
+      :style="{
+        borderRadius: index === 0 ? '6px 0 0 6px' : index === props.tabs.length - 1 ? '0 6px 6px 0' : '0',
+        marginRight: index < props.tabs.length - 1 ? '-1px' : '0',
+      }"
+      @click="tabChange(tab)">
+      {{ tab.title }}
+    </ButtonCustom>
   </div>
 </template>
