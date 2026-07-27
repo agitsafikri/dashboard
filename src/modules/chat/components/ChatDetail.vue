@@ -19,6 +19,7 @@ import cartPlus from 'icons/CartPlus.vue';
 import chatProcessingOutline from 'icons/ChatProcessingOutline.vue';
 import informationOutline from 'icons/InformationOutline.vue';
 import chevronLeft from 'icons/ChevronLeft.vue';
+import tagOutline from 'icons/TagOutline.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -48,6 +49,7 @@ const authStore = useAuthStore();
 
 // STATE
 const messageText = ref('');
+const showAssignLabel = ref(false);
 const chatContainer = ref<HTMLElement | null>(null);
 const previousScrollHeight = ref(0);
 const showFilterModal = ref(false);
@@ -93,6 +95,12 @@ const removeFile = () => {
     URL.revokeObjectURL(previewUrl.value);
     previewUrl.value = null;
   }
+};
+
+// LABEL ASSIGN
+const onLabelsChanged = (labels: any[]) => {
+  if (props.chat) props.chat.labels = labels;
+  chatStore.patchChatLabels(props.chat.id, labels);
 };
 
 // SCROLL
@@ -377,6 +385,10 @@ const formatChatDate = (dateString: string) => {
                 <p class="fw-bold fz-px-18 primary m-0">{{ chat?.name }}</p>
 
                 <Badge :variant="chat.status" />
+
+                <LabelChips
+                  v-if="chat?.labels && chat.labels.length > 0"
+                  :labels="chat.labels" />
               </div>
 
               <div class="d-flex align-items-center gap-10 fz-px-12">
@@ -409,6 +421,18 @@ const formatChatDate = (dateString: string) => {
               class="w-300 hide-on-mobile"
               v-model="searchQuery"
               @keyup.enter="handleManualSearch" />
+            <div class="position-relative d-flex align-items-center">
+              <tagOutline
+                class="cursor-pointer primary"
+                v-tooltip="'Label'"
+                @click="showAssignLabel = !showAssignLabel" />
+              <LabelAssignDropdown
+                v-if="showAssignLabel"
+                :conversation-id="chat.id"
+                :assigned="chat.labels || []"
+                @changed="onLabelsChanged"
+                @close="showAssignLabel = false" />
+            </div>
             <cartPlus @click="goToAddOrder" class="cursor-pointer primary" />
             <Dropdown
               v-if="statusOptions.length !== 0"

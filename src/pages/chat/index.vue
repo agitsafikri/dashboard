@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useChatStore } from '~/modules/chat/store/chatStore';
+import { useLabelStore } from '~/modules/chat/store/labelStore';
 import { useAuthStore } from '~/modules/auth/stores/authStore';
 import { ChatItem, RoleOption } from '~/modules/chat/types';
 import { useWebSocket } from '~/modules/chat/utils/useWebSocket';
@@ -9,6 +10,7 @@ import { useWebSocket } from '~/modules/chat/utils/useWebSocket';
 //  STATE MANAGEMENT
 const chatStore = useChatStore();
 const authStore = useAuthStore();
+const labelStore = useLabelStore();
 const { unassignedChats, assignedChats } = storeToRefs(chatStore);
 const { connectGlobal, subscribeToChat, disconnect } = useWebSocket();
 
@@ -31,6 +33,7 @@ const advancedFilters = ref({
   startDate: undefined,
   endDate: undefined,
 });
+const labelIds = ref<number[]>([]);
 
 const historyPagination = ref({
   page: 1,
@@ -94,6 +97,7 @@ const getFilters = () => {
     startDate: advancedFilters.value.startDate || undefined,
     endDate: advancedFilters.value.endDate || undefined,
     isUnread: filterIsUnread.value,
+    labelId: labelIds.value.length ? labelIds.value : undefined,
   };
 };
 
@@ -147,6 +151,7 @@ const tryConnectSocket = () => {
 onMounted(async () => {
   isAppLoading.value = true;
 
+  labelStore.fetchList();
   await initData();
   tryConnectSocket();
 
@@ -162,7 +167,12 @@ onUnmounted(() => {
 watch(
   () => authStore.user.activeWorkspace?.id,
   (newId) => {
-    if (newId) tryConnectSocket();
+    if (newId) {
+      labelIds.value = [];
+      labelStore.reset();
+      labelStore.fetchList();
+      tryConnectSocket();
+    }
   }
 );
 
@@ -198,6 +208,7 @@ const handleApplyFilter = async (filters: any) => {
     startDate: filters.startDate,
     endDate: filters.endDate,
   };
+  labelIds.value = Array.isArray(filters.labelIds) ? filters.labelIds : [];
 
   selectedChat.value = null;
 
@@ -311,6 +322,7 @@ const handleSelectChat = async (chat: ChatItem) => {
         actualChat.name = detailRes.data.namaKontak || actualChat.name;
         actualChat.phone = detailRes.data.phoneNumber || actualChat.phone;
         actualChat.handledBy = detailRes.data.handledBy;
+        actualChat.labels = detailRes.data.labels || actualChat.labels || [];
         actualChat.status = detailRes.data.status
           ? detailRes.data.status.toLowerCase()
           : actualChat.status;

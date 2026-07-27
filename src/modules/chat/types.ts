@@ -25,6 +25,22 @@ export interface ChatItem {
   chatStatus: 'open' | 'pending';
   history: MessageItem[];
   unreadCount?: number;
+  labels: LabelDto[];
+}
+
+export interface LabelDto {
+  id: number;
+  name: string;
+  colorHex: string; // selalu #rrggbb dari backend
+}
+
+export interface LabelRequest {
+  name: string;
+  colorHex: string; // #RRGGBB (dinormalisasi client → #rrggbb)
+}
+
+export interface AssignLabelRequest {
+  labelIds: number[];
 }
 
 export interface RoleOption {

@@ -10,7 +10,9 @@ import type { ChatItem, RoleOption } from '../types';
 import Modal from '~/components/common/Modal.vue';
 import { ref, onMounted, reactive, watch, computed } from 'vue';
 
+import MultipleSelectCustom from '~/components/common/MultipleSelectCustom.vue';
 import { useChatStore } from '~/modules/chat/store/chatStore';
+import { useLabelStore } from '~/modules/chat/store/labelStore';
 import { useAuthStore } from '~/modules/auth/stores/authStore';
 
 defineProps<{
@@ -35,8 +37,24 @@ const emit = defineEmits<{
 
 const chatStore = useChatStore();
 const authStore = useAuthStore();
+const labelStore = useLabelStore();
 
 const roleList = ref<RoleOption[]>([]);
+const selectedLabels = ref<{ name: string; value: number }[]>([]);
+
+const labelOptions = computed(() =>
+  (labelStore.list || []).map((l) => ({ name: l.name, value: l.id }))
+);
+
+const onSelectLabel = (item: { name: string; value: number }) => {
+  if (!selectedLabels.value.some((s) => s.value === item.value)) {
+    selectedLabels.value.push(item);
+  }
+};
+
+const onRemoveLabel = (value: number) => {
+  selectedLabels.value = selectedLabels.value.filter((s) => s.value !== value);
+};
 const orderStatusList = ref<any[]>([]);
 const statusPesanList = ref<any[]>([]);
 
@@ -88,7 +106,7 @@ const currentFilterColor = computed(() => {
 });
 
 const onConfirmSave = () => {
-  const payload = { ...filterForm };
+  const payload: any = { ...filterForm };
 
   if (payload.startDate) {
     payload.startDate = `${payload.startDate} 00:00`;
@@ -97,6 +115,8 @@ const onConfirmSave = () => {
   if (payload.endDate) {
     payload.endDate = `${payload.endDate} 23:59`;
   }
+
+  payload.labelIds = selectedLabels.value.map((s) => s.value);
 
   emit('apply-filter', payload);
   showFilterModal.value = false;
@@ -116,6 +136,7 @@ const onCancelFilter = () => {
   filterForm.endDate = '';
   filterForm.statusOrder = '';
   filterForm.statusPesan = '';
+  selectedLabels.value = [];
 };
 
 onMounted(async () => {
@@ -261,6 +282,11 @@ onMounted(async () => {
               {{ chat.unreadCount }}
             </div>
           </div>
+
+          <LabelChips
+            v-if="chat.labels && chat.labels.length > 0"
+            :labels="chat.labels"
+            :max="3" />
         </div>
       </template>
       <div
@@ -332,6 +358,16 @@ onMounted(async () => {
               placeholder="Pilih Status Order"
               @select="filterForm.statusOrder = $event.value" />
           </div>
+        </div>
+        <div>
+          <MultipleSelectCustom
+            label="Label"
+            :list="labelOptions"
+            :selected="selectedLabels"
+            :with-message="false"
+            placeholder="Pilih Label"
+            @select="onSelectLabel($event)"
+            @on-remove="onRemoveLabel($event)" />
         </div>
       </div>
     </template>

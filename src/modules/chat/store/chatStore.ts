@@ -26,6 +26,7 @@ const mapToChatItem = (raw: any) => {
         ? raw.unreadMessageCount
         : raw.unreadCount || 0,
     history: [],
+    labels: raw.labels || [],
   };
 };
 
@@ -64,7 +65,9 @@ export interface ChatQueryParams {
   startDate?: string;
   endDate?: string;
   statusOrder?: string;
+  statusPesan?: string;
   keyword?: string;
+  labelId?: number[];
 }
 
 export const useChatStore = defineStore('chatStore', {
@@ -87,7 +90,8 @@ export const useChatStore = defineStore('chatStore', {
       try {
         const authStore = useAuthStore();
         const workspaceId = authStore.user.activeWorkspace?.id;
-        const params = { workspaceId, page, limit, ...filters };
+        const { labelId, ...restFilters } = filters;
+        const params = { workspaceId, page, limit, ...restFilters };
 
         Object.keys(params).forEach((key) => {
           if (
@@ -100,13 +104,20 @@ export const useChatStore = defineStore('chatStore', {
         });
 
         const { workspaceId: _w, page: _p, limit: _l, ...pureFilters } = params;
-        this.activeFilters = pureFilters;
+        const hasLabelFilter = Array.isArray(labelId) && labelId.length > 0;
+        this.activeFilters = hasLabelFilter
+          ? { ...pureFilters, labelId }
+          : pureFilters;
 
-        const response = await getData(
-          'api_url',
-          `${prefix}/unassigned`,
-          params
-        );
+        // labelId repeatable (labelId=1&labelId=2) — diserialisasi manual (lokal)
+        let url = `${prefix}/unassigned`;
+        if (hasLabelFilter) {
+          url += `?${labelId!
+            .map((id) => `labelId=${encodeURIComponent(id)}`)
+            .join('&')}`;
+        }
+
+        const response = await getData('api_url', url, params);
 
         if (response.data.success) {
           const content = response.data.data.content;
@@ -149,7 +160,8 @@ export const useChatStore = defineStore('chatStore', {
       try {
         const authStore = useAuthStore();
         const workspaceId = authStore.user.activeWorkspace?.id;
-        const params = { workspaceId, page, limit, ...filters };
+        const { labelId, ...restFilters } = filters;
+        const params = { workspaceId, page, limit, ...restFilters };
 
         Object.keys(params).forEach((key) => {
           if (
@@ -162,9 +174,20 @@ export const useChatStore = defineStore('chatStore', {
         });
 
         const { workspaceId: _w, page: _p, limit: _l, ...pureFilters } = params;
-        this.activeFilters = pureFilters;
+        const hasLabelFilter = Array.isArray(labelId) && labelId.length > 0;
+        this.activeFilters = hasLabelFilter
+          ? { ...pureFilters, labelId }
+          : pureFilters;
 
-        const response = await getData('api_url', `${prefix}/assigned`, params);
+        // labelId repeatable (labelId=1&labelId=2) — diserialisasi manual (lokal)
+        let url = `${prefix}/assigned`;
+        if (hasLabelFilter) {
+          url += `?${labelId!
+            .map((id) => `labelId=${encodeURIComponent(id)}`)
+            .join('&')}`;
+        }
+
+        const response = await getData('api_url', url, params);
 
         if (response.data.success) {
           const content = response.data.data.content;
@@ -386,6 +409,15 @@ export const useChatStore = defineStore('chatStore', {
           break;
         }
       }
+    },
+
+    patchChatLabels(conversationId: string | number, labels: any[]) {
+      const patch = (arr: any[]) => {
+        const it = arr.find((c) => String(c.id) === String(conversationId));
+        if (it) it.labels = labels;
+      };
+      patch(this.assignedChats);
+      patch(this.unassignedChats);
     },
 
     async selectOrder(payload: { conversationId: string; orderId: string }) {

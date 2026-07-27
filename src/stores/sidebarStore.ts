@@ -37,6 +37,7 @@ const baseMenus: Menu[] = [
       { icon: '', label: 'Inbox', route: { name: 'chat' }, isActive: false },
       { icon: '', label: 'Template Chat', route: { name: 'template-chat' }, isActive: false },
       { icon: '', label: 'Campaign', route: { name: 'campaign' }, isActive: false },
+      { icon: '', label: 'Label', route: { name: 'chat-label' }, isActive: false },
     ],
   },
   {
