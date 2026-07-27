@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { campaignChip } from '~/modules/campaign/utils/statusColor'
 import { formatDateTime } from '~/functions/moment'
 import type { CampaignDetail, CampaignProgress } from '~/modules/campaign/types'
 
@@ -19,6 +18,15 @@ const sourceLabel: Record<string, string> = {
 }
 
 const progressPercent = computed(() => props.progress?.percentage ?? 0)
+
+const mediaType = computed<'image' | 'video' | 'other' | null>(() => {
+  const link = props.detail?.mediaLink
+  if (!link) return null
+  const url = link.split('?')[0].toLowerCase()
+  if (/\.(jpg|jpeg|png|gif|webp|bmp|svg)$/.test(url)) return 'image'
+  if (/\.(mp4|webm|mov|ogg)$/.test(url)) return 'video'
+  return 'other'
+})
 </script>
 
 <template>
@@ -59,12 +67,6 @@ const progressPercent = computed(() => props.progress?.percentage ?? 0)
           <td style="padding: 6px 0; color: #6c757d;">Target</td>
           <td style="padding: 6px 0;">{{ targetLabel[detail.targetType] ?? detail.targetType }}</td>
         </tr>
-        <tr v-if="detail.mediaLink">
-          <td style="padding: 6px 0; color: #6c757d;">Media</td>
-          <td style="padding: 6px 0;">
-            <a :href="detail.mediaLink" target="_blank" class="primary-color">Lihat Media</a>
-          </td>
-        </tr>
         <tr>
           <td style="padding: 6px 0; color: #6c757d;">Dibuat</td>
           <td style="padding: 6px 0;">{{ detail.createdAt ? formatDateTime(detail.createdAt) : '-' }}</td>
@@ -78,6 +80,32 @@ const progressPercent = computed(() => props.progress?.percentage ?? 0)
           <td style="padding: 6px 0;">{{ detail.finishedAt ? formatDateTime(detail.finishedAt) : '-' }}</td>
         </tr>
       </table>
+    </div>
+
+    <!-- Isi pesan & media -->
+    <div class="card p-16 m-16-top">
+      <p class="fw-bold m-8-bottom">Isi Pesan</p>
+      <p
+        v-if="detail.messageContent"
+        style="white-space: pre-wrap; word-break: break-word; line-height: 1.5;">
+        {{ detail.messageContent }}
+      </p>
+      <p v-else class="secondary-color">Tidak ada isi pesan.</p>
+
+      <template v-if="detail.mediaLink">
+        <p class="fw-bold m-16-top m-8-bottom">Media</p>
+        <img
+          v-if="mediaType === 'image'"
+          :src="detail.mediaLink"
+          alt="Media campaign"
+          style="max-width: 100%; max-height: 320px; border-radius: 8px; display: block;" />
+        <video
+          v-else-if="mediaType === 'video'"
+          :src="detail.mediaLink"
+          controls
+          style="max-width: 100%; max-height: 320px; border-radius: 8px;" />
+        <a v-else :href="detail.mediaLink" target="_blank" class="primary-color">Lihat Media</a>
+      </template>
     </div>
   </div>
   <div v-else class="text-align-center p-24 secondary-color">Memuat ringkasan...</div>

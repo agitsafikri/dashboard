@@ -182,6 +182,9 @@ const generateStyle = () => {
 </template>
 
 <style lang="scss" scoped>
+.file-input-wrap {
+  max-width: 100%;
+}
 .overlay {
   position: absolute;
   bottom: 5px;

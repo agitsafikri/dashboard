@@ -10,13 +10,13 @@ const campaignStore = useCampaignStore()
 const responsiveStore = useResponsiveStore()
 
 const columns = [
-  { label: 'Nama Campaign', fieldName: 'name', isSortable: false },
-  { label: 'Status', fieldName: 'status', isSortable: false },
-  { label: 'Total Recipient', fieldName: 'totalRecipient', isSortable: false },
-  { label: 'Terkirim', fieldName: 'countSent', isSortable: false },
-  { label: 'Gagal', fieldName: 'countFailed', isSortable: false },
-  { label: 'Dibalas', fieldName: 'countReplied', isSortable: false },
-  { label: 'Dibuat', fieldName: 'createdAt', isSortable: false },
+  { label: 'Nama Campaign', fieldName: 'name', isSortable: false, class: 'text-align-center' },
+  { label: 'Status', fieldName: 'status', isSortable: false, class: 'text-align-center' },
+  { label: 'Total Recipient', fieldName: 'totalRecipient', isSortable: false, class: 'text-align-center' },
+  { label: 'Terkirim', fieldName: 'countSent', isSortable: false, class: 'text-align-center' },
+  { label: 'Gagal', fieldName: 'countFailed', isSortable: false, class: 'text-align-center' },
+  { label: 'Dibalas', fieldName: 'countReplied', isSortable: false, class: 'text-align-center' },
+  { label: 'Dibuat', fieldName: 'createdAt', isSortable: false, class: 'text-align-center' },
   { label: 'Aksi', fieldName: 'action', isSortable: false, class: 'text-align-center' },
 ]
 

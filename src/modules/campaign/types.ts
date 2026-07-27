@@ -47,6 +47,7 @@ export interface CampaignDetail {
   status: CampaignStatus
   messageSource: MessageSource
   targetType: TargetType
+  messageContent: string | null
   mediaLink: string | null
   totalRecipient: number
   createdAt: string
