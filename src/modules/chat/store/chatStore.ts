@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { getData, errorHelper, postData } from '~/apiConfig/method';
 import { useAuthStore } from '~/modules/auth/stores/authStore';
+import { useAlertStore } from '~/stores/alertStore';
 
 const prefix = 'conversation';
 
@@ -145,6 +146,10 @@ export const useChatStore = defineStore('chatStore', {
         }
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       } finally {
         if (page === 1) this.loading = false;
@@ -215,6 +220,10 @@ export const useChatStore = defineStore('chatStore', {
         }
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       } finally {
         if (page === 1) this.loading = false;
@@ -239,6 +248,10 @@ export const useChatStore = defineStore('chatStore', {
 
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },
@@ -255,6 +268,10 @@ export const useChatStore = defineStore('chatStore', {
 
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },
@@ -269,6 +286,10 @@ export const useChatStore = defineStore('chatStore', {
 
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },
@@ -287,6 +308,10 @@ export const useChatStore = defineStore('chatStore', {
 
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },
@@ -308,6 +333,10 @@ export const useChatStore = defineStore('chatStore', {
         );
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },
@@ -322,6 +351,10 @@ export const useChatStore = defineStore('chatStore', {
         );
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },
@@ -433,6 +466,10 @@ export const useChatStore = defineStore('chatStore', {
         );
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },
@@ -447,6 +484,10 @@ export const useChatStore = defineStore('chatStore', {
         );
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },
@@ -457,6 +498,10 @@ export const useChatStore = defineStore('chatStore', {
         const response = await getData('api_url', '/agent', params);
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },
@@ -466,6 +511,10 @@ export const useChatStore = defineStore('chatStore', {
         const response = await getData('api_url', '/order/status');
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },
@@ -475,6 +524,10 @@ export const useChatStore = defineStore('chatStore', {
         const response = await getData('api_url', '/chat/status');
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },
@@ -492,6 +545,10 @@ export const useChatStore = defineStore('chatStore', {
         );
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },

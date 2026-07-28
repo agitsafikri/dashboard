@@ -33,10 +33,16 @@ watch(
 const isSelected = (color: string) =>
   props.modelValue?.toLowerCase() === color.toLowerCase();
 
-const selectPreset = (color: string) => {
+const setColor = (color: string) => {
   hexError.value = '';
-  hexInput.value = color;
-  emit('update:modelValue', normalizeHex(color));
+  const normalized = normalizeHex(color);
+  hexInput.value = normalized;
+  emit('update:modelValue', normalized);
+};
+
+// Native color picker selalu mengembalikan #rrggbb yang valid
+const onPickerInput = (e: Event) => {
+  setColor((e.target as HTMLInputElement).value);
 };
 
 const applyHex = () => {
@@ -49,11 +55,13 @@ const applyHex = () => {
     hexError.value = 'Format warna harus #RRGGBB';
     return;
   }
-  hexError.value = '';
-  const normalized = normalizeHex(raw);
-  hexInput.value = normalized;
-  emit('update:modelValue', normalized);
+  setColor(raw);
 };
+
+// Nilai yang bisa dipakai <input type="color"> (harus selalu hex valid)
+const pickerValue = computed(() =>
+  isValidHex(props.modelValue) ? normalizeHex(props.modelValue) : '#3b82f6'
+);
 
 const previewColor = computed(() =>
   isValidHex(props.modelValue) ? normalizeHex(props.modelValue) : '#e4e9ec'
@@ -64,18 +72,15 @@ const previewColor = computed(() =>
   <div class="d-flex flex-direction-column gap-10">
     <label class="fz-px-14 fw-bold">Warna <span class="danger">*</span></label>
 
-    <div class="swatch-grid">
-      <button
-        v-for="color in presetColors"
-        :key="color"
-        type="button"
-        class="swatch"
-        :class="{ 'swatch--selected': isSelected(color) }"
-        :style="{ backgroundColor: color }"
-        @click="selectPreset(color)" />
-    </div>
-
+    <!-- Color picker utama + hex + preview -->
     <div class="d-flex align-items-center gap-10">
+      <label class="color-picker-swatch" :style="{ backgroundColor: pickerValue }">
+        <input
+          type="color"
+          :value="pickerValue"
+          class="color-picker-input"
+          @input="onPickerInput" />
+      </label>
       <div class="flex-grow-1">
         <InputCustom
           v-model="hexInput"
@@ -94,10 +99,47 @@ const previewColor = computed(() =>
       </span>
     </div>
     <span v-if="hexError" class="danger fz-px-12">{{ hexError }}</span>
+
+    <!-- Warna cepat (preset) -->
+    <div>
+      <p class="fz-px-12 neutral-900 m-4-bottom">Warna cepat</p>
+      <div class="swatch-grid">
+        <button
+          v-for="color in presetColors"
+          :key="color"
+          type="button"
+          class="swatch"
+          :class="{ 'swatch--selected': isSelected(color) }"
+          :style="{ backgroundColor: color }"
+          @click="setColor(color)" />
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped lang="scss">
+.color-picker-swatch {
+  position: relative;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.color-picker-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+}
+
 .swatch-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
