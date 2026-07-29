@@ -30,6 +30,13 @@ const detail = ref<any>(null);
 const logs = ref<any[]>([]);
 const loading = ref(false);
 
+// Kartu "Informasi Tambahan" — customFields dari GET /order/{id} (snapshot saat order dibuat)
+const customFields = computed(() => {
+  const cf = detail.value?.customFields;
+  if (!Array.isArray(cf)) return [];
+  return [...cf].sort((a: any, b: any) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+});
+
 const fetchDetail = async () => {
   if (!props.data?.id) return;
   loading.value = true;
@@ -145,6 +152,27 @@ onMounted(() => {
             </div>
           </div>
 
+          <!-- Informasi Tambahan (Custom Fields) -->
+          <div v-if="customFields.length" class="m-16-bottom">
+            <div class="fw-bold border-bottom-1-solid-neutral p-8-y m-8-bottom">
+              Informasi Tambahan
+            </div>
+            <div
+              v-for="cf in customFields"
+              :key="cf.fieldKey"
+              class="d-flex justify-content-space-between gap-16 p-8-y border-bottom-1-solid-neutral-light">
+              <span class="text-grey">{{ cf.fieldLabel }}</span>
+              <span
+                class="text-align-right"
+                :class="{ 'pre-wrap': cf.fieldType === 'TEXTAREA' }">
+                {{ cf.value || '-' }}
+              </span>
+            </div>
+            <p class="fz-px-12 text-grey m-8-top">
+              Label ditampilkan sebagaimana saat pesanan dibuat.
+            </p>
+          </div>
+
           <div class="d-flex justify-content-end">
             <ButtonCustom type="outline" color="neutral" @click="emit('close')">
               Tutup
@@ -179,5 +207,8 @@ onMounted(() => {
 <style scoped>
 .text-grey {
   color: #888;
+}
+.pre-wrap {
+  white-space: pre-wrap;
 }
 </style>

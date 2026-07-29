@@ -50,17 +50,19 @@ const emits = defineEmits(['closeModal', 'onAction']);
         </div>
       </div>
     </template>
-    <template #actionBottom>
-      <ButtonCustom
-        color="secondary"
-        class="m-10-right"
-        :loading="props.loading"
-        @click="emits('closeModal')">
-        Batal
-      </ButtonCustom>
-      <ButtonCustom class="w-80" @click="emits('onAction')">
-        <span class="color-white">Ya</span>
-      </ButtonCustom>
+    <template #action="{ class: cls }">
+      <div :class="cls" class="d-flex justify-content-end align-items-center">
+        <ButtonCustom
+          color="secondary"
+          class="m-10-right"
+          :loading="props.loading"
+          @click="emits('closeModal')">
+          Batal
+        </ButtonCustom>
+        <ButtonCustom class="w-80" :loading="props.loading" @click="emits('onAction')">
+          <span class="color-white">Ya</span>
+        </ButtonCustom>
+      </div>
     </template>
   </Modal>
 </template>

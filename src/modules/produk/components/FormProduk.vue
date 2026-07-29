@@ -17,8 +17,10 @@ import {
 } from '~/functions/formHelper';
 import ModalFormGudang from '~/modules/pengaturan/workspace-management/gudang/components/ModalFormGudang.vue';
 import { setMoneyDelimiter } from '~/functions/delimiter';
+import { useFormConfigStore } from '~/modules/produk/stores/formConfigStore';
 
 const produkStore = useProdukStore();
+const formConfigStore = useFormConfigStore();
 const gudangStore = useGudangStore();
 const route = useRoute();
 const router = useRouter();
@@ -41,6 +43,7 @@ const formPage = ref(1);
 const modal: Ref<string | null> = ref(null);
 const loading: Ref<string | null> = ref(null);
 const formState = ref(route.params.id ? 'edit' : 'create');
+const produkId = computed(() => (route.params.id as string) || null);
 const finalUrlCheckout = ref('');
 // const listFieldType = [
 //   {
@@ -52,44 +55,14 @@ const finalUrlCheckout = ref('');
 //     value: 'Textarea',
 //   },
 // ];
-const defaultFormConfig = [
-  {
-    isMandatory: false,
-    label: 'Nama',
-    tipeField: 'Input',
-    placeholder: 'Masukkan nama penerima',
-  },
-  {
-    isMandatory: true,
-    label: 'Nomor Handphone/Whatsapp',
-    tipeField: 'Input',
-    placeholder: 'Masukkan no. telepon penerima',
-  },
-  {
-    isMandatory: false,
-    label: 'Alamat',
-    tipeField: 'Textarea',
-    placeholder: 'Masukkan alamat penerima',
-  },
-  {
-    isMandatory: true,
-    label: 'Provinsi',
-    tipeField: 'Select',
-    placeholder: 'Pilih provinsi',
-  },
-  {
-    isMandatory: true,
-    label: 'Kota/Kabupaten',
-    tipeField: 'Select',
-    placeholder: 'Pilih kota/kabupaten',
-  },
-  {
-    isMandatory: true,
-    label: 'Kecamatan',
-    tipeField: 'Select',
-    placeholder: 'Pilih kecamatan',
-  },
-];
+// Pratinjau "Data Penerima" mengikuti konfigurasi form aktif (formConfigStore)
+const previewFields = computed(() =>
+  formConfigStore.fields.filter((f) => f.isActive)
+);
+const isLocationPreview = (t: string) =>
+  t === 'PROVINCE' || t === 'CITY' || t === 'DISTRICT';
+const previewOptions = (opts: any) =>
+  (opts || []).map((o: any) => ({ name: o.label, value: o.value }));
 const vMaskaOption = ref({
   reversed: true,
   number: {
@@ -524,10 +497,19 @@ const submitData = async () => {
     }
 
     const payload: any = await mappingPayload(produkStore.item);
-    if (formState.value === 'create') delete payload.id;
+    if (formState.value === 'create') {
+      delete payload.id;
+      // Konfigurasi form ikut terkirim saat membuat produk (semantik merge)
+      payload.formConfig = formConfigStore.toPayloadMerge();
+    } else {
+      // Mode Edit: konfigurasi dikelola PUT tersendiri — jangan kirim di sini
+      delete payload.formConfig;
+    }
 
     const response = await produkStore.onStore(payload);
     if (response.success) {
+      // Tandai konfigurasi sebagai tersimpan agar guard navigasi tidak menahan
+      formConfigStore.syncPristine();
       modal.value = 'success';
       finalUrlCheckout.value = response.data;
     }
@@ -1063,6 +1045,12 @@ onMounted(() => {
             <plus />
           </ButtonCustom>
         </div> -->
+
+        <div class="m-16-bottom">
+          <p class="primary fw-bold m-8-bottom">Konfigurasi Form Checkout</p>
+          <FormConfigTab :id-produk="produkId" />
+        </div>
+
         <div class="card">
           <p class="primary fw-bold m-16-bottom">Ekstra</p>
           <div class="payment-options">
@@ -1415,27 +1403,30 @@ onMounted(() => {
             <div class="receipent-form">
               <div
                 class="receipent-form-item"
-                v-for="(config, index) in defaultFormConfig"
-                :key="'form-config-' + index">
-                <InputCustom
-                  v-if="config.tipeField === 'Input'"
-                  readonly
-                  :id="'form-' + index"
-                  :label="config.label"
-                  :placeholder="config.placeholder" />
+                v-for="field in previewFields"
+                :key="field._localId">
                 <TextAreaCustom
-                  v-else-if="config.tipeField === 'Textarea'"
+                  v-if="field.fieldType === 'TEXTAREA'"
                   readonly
-                  :id="'form-' + index"
-                  :label="config.label"
-                  :placeholder="config.placeholder" />
+                  :label="field.label"
+                  :placeholder="field.placeholder || ''" />
                 <SelectCustom
-                  v-else-if="config.tipeField === 'Select'"
+                  v-else-if="field.fieldType === 'SELECT'"
                   readonly
-                  :id="'form-' + index"
-                  :label="config.label"
-                  :placeholder="config.placeholder"
+                  :label="field.label"
+                  :placeholder="field.placeholder || ''"
+                  :list="previewOptions(field.options)" />
+                <SelectCustom
+                  v-else-if="isLocationPreview(field.fieldType)"
+                  readonly
+                  :label="field.label"
+                  :placeholder="field.placeholder || 'Pilih ' + field.label"
                   :list="[]" />
+                <InputCustom
+                  v-else
+                  readonly
+                  :label="field.label"
+                  :placeholder="field.placeholder || ''" />
               </div>
             </div>
             <div class="payment-method">
