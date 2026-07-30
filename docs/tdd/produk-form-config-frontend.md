@@ -1511,3 +1511,54 @@ Untuk menyisipkan Custom Field **di antara** System Field, kirim daftar lengkap 
 |---|---|---|---|
 | 0.1 | 2026-07-28 | Draf awal. Memisahkan cakupan Dashboard (konkret) dan Checkout (kontrak); mengidentifikasi dua celah komponen; 44 butir checklist QA | Frontend & System Analysis |
 | 0.2 | 2026-07-29 | Menyesuaikan penyempitan tipe menjadi TEXT/TEXTAREA/SELECT (menghapus kebutuhan `CheckboxGroup` dan seluruh alur unggah berkas); menambahkan mode Tambah yang mengirim konfigurasi bersama `POST /produk` (menghapus batasan "simpan produk dulu"); menyelaraskan kontrak dengan backend yang sudah terimplementasi; 47 butir checklist QA | Frontend & System Analysis |
+| 0.3 | 2026-07-30 | **Implementasi (as-built)**: dashboard Bagian I selesai dibuat. Mencatat penyimpangan dari desain (lihat §22) dan beberapa perbaikan komponen bersama. | Frontend |
+
+---
+
+## 22. Catatan Implementasi (As-Built) — Dashboard
+
+Bagian I (Dashboard, Fase F1–F6) telah diimplementasikan. Bagian ini mencatat **penyimpangan konkret** dari desain di atas beserta alasannya, agar dokumen tetap mencerminkan kode sesungguhnya.
+
+### 22.1 Berkas yang dibuat / diubah
+
+**Baru**
+- `src/modules/produk/types/formConfig.ts`
+- `src/modules/produk/utils/fieldTypeMeta.ts`, `src/modules/produk/utils/systemFieldDefaults.ts`
+- `src/modules/produk/stores/formConfigStore.ts`
+- `src/modules/produk/components/form-config/`: `FormConfigTab.vue`, `FieldRow.vue`, `FieldTypeBadge.vue`, `FieldEditorDrawer.vue`, `OptionsEditor.vue`, `FormPreview.vue`
+
+**Diubah**
+- `src/modules/produk/components/FormProduk.vue` — integrasi + preview "Data Penerima" mengikuti store
+- `src/modules/pesanan/components/ModalDetailPesanan.vue` — kartu "Informasi Tambahan"
+- `src/components/common/ConfirmModal.vue`, `src/components/common/SwitchButton.vue` — perbaikan komponen bersama (§22.4)
+
+### 22.2 Penyimpangan dari desain
+
+| # | Desain (TDD) | As-built | Alasan |
+|---|---|---|---|
+| 1 | Integrasi via `TabsWrapper` (§10.1) | **Section di dalam step 2** wizard `formPage` existing (OQ-F5 terjawab: `FormProduk` adalah wizard 2-langkah, bukan tab) | Perubahan paling kecil & tetap dalam alur wizard yang ada |
+| 2 | Setelah create → `router.replace('/produk/{id}')` lalu `onGetFormConfig` (§6.2) | **Tetap menampilkan success modal existing** (URL checkout) + `formConfigStore.syncPristine()` | Menjaga UX modal salin-URL; konfigurasi sudah tersimpan via `POST /produk`. Bila pengguna kelak membuka Edit, state disegarkan dari server |
+| 3 | "Tambah Field" memilih tipe lebih dahulu | **Langsung membuka drawer "Ubah Field"** (default `TEXT`); Batal pada field baru yang belum diisi → field dibuang | Permintaan pengguna; lebih sedikit langkah |
+| 4 | `FieldEditorDrawer` sebagai *drawer* kanan (§9.4) | **`Modal` `size="medium" position="center"`** | Komponen `Modal` tidak memiliki posisi drawer; center konsisten dengan modal lain |
+| 5 | Editor menampilkan **Help Text** (§9.4, §11.2) | **Input Help Text dihapus** dari UI; `helpText` selalu dikirim `null` | Permintaan pengguna |
+| 6 | "Wajib Diisi" hanya untuk Custom; System = teks baca-saja (§9.4) | **Toggle "Wajib Diisi" tampil untuk semua field**, aktif sesuai `editableAttributes`; `buildRequest` mengirim `isRequired` untuk System **hanya bila** `editableAttributes` mengizinkan | Permintaan pengguna; tetap menghormati kontrak izin backend |
+| 7 | Peran CUSTOMER_SERVICE disembunyikan/baca-saja (OQ-F6) | **Tanpa pembatasan di FE** | Guard sebenarnya wajib di backend; pembatasan FE hanya kosmetik (lihat catatan OQ-F6) |
+| 8 | — | Preview "Data Penerima" pada `FormProduk` **kini mengikuti `formConfigStore.fields`** (menggantikan konstanta `defaultFormConfig` yang dihapus) | Preview lama tidak mengikuti konfigurasi |
+
+### 22.3 Yang tidak jadi dibuat
+
+- `ValidationRuleEditor.vue` — aturan `minLength`/`maxLength` cukup dua input angka langsung di dalam drawer (untuk TEXT/TEXTAREA).
+- `CheckboxGroup.vue` — tidak diperlukan sejak tipe CHECKBOX dihapus.
+
+### 22.4 Perbaikan komponen bersama (side-effect)
+
+Dua bug pada komponen bersama ditemukan & diperbaiki saat integrasi. Keduanya berdampak ke **seluruh** pemakaian komponen tersebut di aplikasi:
+
+| Komponen | Bug | Perbaikan |
+|---|---|---|
+| `ConfirmModal.vue` | Tombol Batal/Ya diletakkan pada slot `#actionBottom`, sedangkan `Modal` hanya merender slot `#action` → tombol konfirmasi **tidak pernah tampil** | Pindahkan ke slot `#action` (dibungkus flex rata-kanan). Memperbaiki semua dialog konfirmasi (hapus produk/pesanan/user/dll.) |
+| `SwitchButton.vue` | (a) prop `disabled` diabaikan; (b) kelas visual toggle (`.toggle-wrapper`, `.toggle-background`, `.toggle-indicator`) **tidak terdefinisi di mana pun** → toggle tampil tanpa visual | Tambah dukungan `disabled` (dim + non-interaktif, aria) dan tambahkan style track/indikator di komponen. Komponen sebelumnya hanya dipakai pada kode form-config yang dikomentari sehingga bug ini tak pernah terlihat |
+
+### 22.5 Belum diverifikasi
+
+Perilaku runtime terhadap backend berjalan (create-with-config *merge*, `PUT` *replace*/hapus, alur `FIELD_IN_USE`, kartu Informasi Tambahan pada Detail Pesanan) belum diuji end-to-end — jalankan checklist QA §20.2 di *staging*. Bagian II (checkout) berada di aplikasi terpisah — dokumen implementasinya ada di [produk-form-config-checkout.md](./produk-form-config-checkout.md).
