@@ -1,0 +1,24 @@
+# Dependencies & build output (rebuilt inside the image)
+node_modules
+dist
+
+# VCS / editor
+.git
+.gitignore
+.vscode
+.idea
+
+# Docker
+Dockerfile
+.dockerignore
+docker-compose.yml
+
+# Env is generated in the build stage from build args
+.env
+.env.*
+
+# Misc
+*.log
+npm-debug.log*
+pnpm-debug.log*
+docs

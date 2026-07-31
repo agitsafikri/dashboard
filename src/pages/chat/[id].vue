@@ -6,7 +6,7 @@ import { formatDate } from '~/functions/moment';
 
 import phone from 'icons/Phone.vue';
 import home from 'icons/Home.vue';
-import arrowLeft from 'icons/arrowLeft.vue';
+import arrowLeft from 'icons/ArrowLeft.vue';
 import Badge from '~/components/common/Badge.vue';
 import ButtonCustom from '~/components/common/ButtonCustom.vue';
 
