@@ -1559,6 +1559,37 @@ Dua bug pada komponen bersama ditemukan & diperbaiki saat integrasi. Keduanya be
 | `ConfirmModal.vue` | Tombol Batal/Ya diletakkan pada slot `#actionBottom`, sedangkan `Modal` hanya merender slot `#action` → tombol konfirmasi **tidak pernah tampil** | Pindahkan ke slot `#action` (dibungkus flex rata-kanan). Memperbaiki semua dialog konfirmasi (hapus produk/pesanan/user/dll.) |
 | `SwitchButton.vue` | (a) prop `disabled` diabaikan; (b) kelas visual toggle (`.toggle-wrapper`, `.toggle-background`, `.toggle-indicator`) **tidak terdefinisi di mana pun** → toggle tampil tanpa visual | Tambah dukungan `disabled` (dim + non-interaktif, aria) dan tambahkan style track/indikator di komponen. Komponen sebelumnya hanya dipakai pada kode form-config yang dikomentari sehingga bug ini tak pernah terlihat |
 
-### 22.5 Belum diverifikasi
+### 22.5 Perbaikan pemuatan konfigurasi (setelah rilis awal)
+
+Pemuatan konfigurasi semula hanya terjadi di `FormConfigTab.onMounted`. Karena
+komponen itu berada di dalam `v-if="formPage === 2"`, ia belum ter-mount saat
+pengguna berada di step 1 — dan `formConfigStore` adalah singleton Pinia yang
+tidak pernah direset. Tiga bug lahir dari satu akar yang sama:
+
+| # | Gejala | Sebab |
+|---|---|---|
+| 1 | Pratinjau "Data Penerima" kosong saat detail produk pertama dibuka; baru terisi setelah menekan "Selanjutnya". Sama terjadi pada mode Tambah (6 System Field belum tampil) | `formConfigStore` baru diisi ketika `FormConfigTab` ter-mount di step 2 |
+| 2 | Membuka produk lain menampilkan konfigurasi produk **sebelumnya** | `formConfigStore.reset()` ada tetapi tidak pernah dipanggil |
+| 3 | Step 2 → "Kembali" → step 2 **membuang** perubahan konfigurasi yang belum disimpan | Remount memanggil `onGetFormConfig` tanpa syarat, menimpa `fields` |
+
+**Perbaikan**
+
+| Berkas | Perubahan |
+|---|---|
+| `FormProduk.vue` | `onMounted`: `formConfigStore.reset()`, lalu `onGetFormConfig(id)` **paralel** dengan `onDetail(id)` (mode Edit) atau `initForCreate()` (mode Tambah) |
+| `FormConfigTab.vue` | `load()` diberi penjaga — memuat hanya bila `store.idProduk !== props.idProduk` (Edit) atau `store.fields.length === 0` (Tambah) |
+| `formConfigStore.ts` | `onGetFormConfig` menandai `this.idProduk` **sinkron sebelum `await`**, dari argumen (bukan `data.idProduk`), dan melepasnya kembali bila permintaan gagal |
+
+Tiga alasan penandaan sinkron itu: penjaga di `FormConfigTab` tidak memicu fetch
+kedua ketika pengguna menekan "Selanjutnya" saat permintaan masih berjalan;
+penjaga tidak bergantung pada server mengembalikan format id yang persis sama;
+dan kegagalan pemuatan tidak meninggalkan penanda yang membuat editor menampilkan
+daftar field kosong tanpa cara memuat ulang.
+
+Jumlah permintaan HTTP tidak bertambah — permintaan yang sama dipindah lebih awal
+dan berjalan paralel dengan detail produk, sehingga pratinjau tampil lebih cepat
+daripada sebelumnya.
+
+### 22.6 Belum diverifikasi
 
 Perilaku runtime terhadap backend berjalan (create-with-config *merge*, `PUT` *replace*/hapus, alur `FIELD_IN_USE`, kartu Informasi Tambahan pada Detail Pesanan) belum diuji end-to-end — jalankan checklist QA §20.2 di *staging*. Bagian II (checkout) berada di aplikasi terpisah — dokumen implementasinya ada di [produk-form-config-checkout.md](./produk-form-config-checkout.md).

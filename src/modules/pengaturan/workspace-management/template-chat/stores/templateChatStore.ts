@@ -73,7 +73,7 @@ export const useTemplateChatStore = defineStore('templateChatStore', {
       try {
         const formData = new FormData();
         formData.append('file', file);
-        const response: any = await uploadData('api_url', 'master/saktiform-media', formData);
+        const response: any = await uploadData('api_url', 'master/upload-file', formData);
         alertStore.setAlert(response.data.message, 'success');
         return response.data;
       } catch (err: any) {

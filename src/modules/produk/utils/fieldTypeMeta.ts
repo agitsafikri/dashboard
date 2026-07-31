@@ -30,6 +30,24 @@ export const needsOptions = (t: FormFieldType) => FIELD_TYPE_META[t]?.needsOptio
 export const maxOptionsOf = (t: FormFieldType) => FIELD_TYPE_META[t]?.maxOptions ?? 0;
 export const maxValueLength = (t: FormFieldType) => FIELD_TYPE_META[t]?.maxValueLength ?? 500;
 
+/**
+ * Placeholder yang benar-benar dilihat pelanggan (TDD produk-display-config §5.1).
+ *
+ * Ketika `hideFormLabel` aktif, placeholder menjadi satu-satunya petunjuk, maka:
+ * - field wajib mendapat sufiks ` *` sebagai pengganti tanda `*` pada label;
+ * - placeholder kosong jatuh ke `label` — kotak isian tanpa petunjuk sama sekali
+ *   lebih buruk daripada label yang berpindah tempat.
+ */
+export const effectivePlaceholder = (
+  field: { placeholder?: string | null; label: string; isRequired: boolean },
+  hideFormLabel: boolean
+): string => {
+  const base = field.placeholder?.trim() || '';
+  if (!hideFormLabel) return base;
+  const hint = base || field.label;
+  return field.isRequired ? `${hint} *` : hint;
+};
+
 /** Atribut yang boleh diubah pada Custom Field yang belum dipakai order. */
 export const CUSTOM_EDITABLE = [
   'label', 'placeholder', 'helpText', 'sortOrder',

@@ -106,12 +106,17 @@ export const useFormConfigStore = defineStore('formConfigStore', {
       const alertStore = useAlertStore();
       const authStore = useAuthStore();
       this.loading = true;
+      // Ditandai sinkron, sebelum await: penjaga di FormConfigTab memakai nilai ini
+      // untuk memutuskan perlu-tidaknya memuat, dan tanpa penandaan awal komponen
+      // yang mount saat permintaan masih berjalan akan memicu fetch kedua.
+      // Tidak diambil dari `data.idProduk` agar penjaga tidak bergantung pada
+      // server mengembalikan format id yang persis sama.
+      this.idProduk = idProduk;
       try {
         const res: any = await getData('api_url', `/produk/${idProduk}/form-config`, {
           workspaceId: authStore.user.activeWorkspace.id,
         });
         const data = res.data.data as FormConfigResponse;
-        this.idProduk = data.idProduk;
         this.customFieldLimit = data.customFieldLimit ?? 50;
         this.fields = data.fields.map(toEditable);
         this.pristine = JSON.stringify(this.toPayloadFull());
@@ -120,6 +125,10 @@ export const useFormConfigStore = defineStore('formConfigStore', {
         this.formError = '';
         return data;
       } catch (err: any) {
+        // Penanda dilepas agar pemuatan dapat dicoba ulang — bila dibiarkan
+        // terisi, penjaga menganggap konfigurasi sudah dimuat dan editor
+        // menampilkan daftar field kosong tanpa cara memuat ulang.
+        this.idProduk = '';
         alertStore.setAlert(errMsg(err), 'danger');
         return errorHelper(err);
       } finally {

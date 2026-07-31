@@ -35,6 +35,9 @@ export const initProduk = () => ({
   googleGtmId: '',
   embededCheckoutScript: '',
   embededPurchaseScript: '',
+  // Setelan tampilan checkout — TDD produk-display-config §4.3
+  hideFormLabel: false,
+  hidePrice: false,
 });
 export const initInfoProduk = () => ({
   idProduk: { type: 'info', message: '' },
@@ -123,6 +126,11 @@ export const useProdukStore = defineStore('produkStore', {
       try {
         const response: any = await getData('api_url', `${prefix}/${id}`);
         this.item = response.data.data;
+        // Produk lama dapat mengembalikan null / tidak mengembalikan atribut ini
+        // sama sekali. Dinormalkan sekali di sini agar sisa kode tidak perlu
+        // menangani null (TDD produk-display-config §4.3).
+        this.item.hideFormLabel = response.data.data.hideFormLabel ?? false;
+        this.item.hidePrice = response.data.data.hidePrice ?? false;
         alertStore.setAlert(response.data.message, 'success');
         return response.data;
       } catch (err: any) {
@@ -154,14 +162,19 @@ export const useProdukStore = defineStore('produkStore', {
         return errorHelper(err);
       }
     },
+    /**
+     * `data` adalah objek `{ url, name, size, file, type }` dari komponen unggah.
+     * Dikirim apa adanya: dengan header `multipart/form-data`, axios mengubah
+     * objek biasa menjadi FormData sehingga setiap key menjadi field tersendiri —
+     * termasuk `file`, yang memang nama field yang diharapkan backend.
+     * Jangan diganti menjadi File mentah: File dikirim sebagai body biner tanpa
+     * boundary multipart dan akan ditolak server.
+     */
     async onUploadProductFile(data: any) {
-      let formData = new FormData();
-      formData.set('file', data);
-
       try {
         const response: any = await uploadData(
           'api_url',
-          `${prefix}/uploadFile`,
+          'master/saktiform-media',
           data
         );
         alertStore.setAlert(response.data.message, 'success');

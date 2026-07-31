@@ -242,7 +242,7 @@ All called through `useProdukStore`:
 | Create product | POST | `/produk` |
 | Delete products | POST | `/produk/delete` |
 | Copy product | GET | `/produk/copy` |
-| Upload product image | POST | `/produk/uploadFile` |
+| Upload product image | POST | `/master/saktiform-media` |
 | Fetch product variants | GET | `/produk/{id}/attribut` |
 | Fetch product payment methods | GET | `/produk/{id}/pembayaran` |
 

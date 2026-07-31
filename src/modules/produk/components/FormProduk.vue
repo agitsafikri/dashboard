@@ -6,6 +6,7 @@ import plus from 'icons/Plus.vue';
 import slashForward from 'icons/SlashForward.vue';
 import check from 'icons/Check.vue';
 import contentCopy from 'icons/ContentCopy.vue';
+import alertOutline from 'icons/AlertOutline.vue';
 import logoFull from '~/assets/images/logo-full.png';
 import codIcon from '~/assets/images/cod-icon.png';
 import bankTransferIcon from '~/assets/images/bank-transfer-icon.png';
@@ -18,6 +19,7 @@ import {
 import ModalFormGudang from '~/modules/pengaturan/workspace-management/gudang/components/ModalFormGudang.vue';
 import { setMoneyDelimiter } from '~/functions/delimiter';
 import { useFormConfigStore } from '~/modules/produk/stores/formConfigStore';
+import { effectivePlaceholder } from '~/modules/produk/utils/fieldTypeMeta';
 
 const produkStore = useProdukStore();
 const formConfigStore = useFormConfigStore();
@@ -63,6 +65,23 @@ const isLocationPreview = (t: string) =>
   t === 'PROVINCE' || t === 'CITY' || t === 'DISTRICT';
 const previewOptions = (opts: any) =>
   (opts || []).map((o: any) => ({ name: o.label, value: o.value }));
+
+// Saat label disembunyikan, placeholder menjadi satu-satunya petunjuk pengisian.
+// Field aktif tanpa placeholder akan tampil sebagai kotak kosong (TDD §4.4).
+const fieldsWithoutPlaceholder = computed(() =>
+  formConfigStore.fields
+    .filter((f) => f.isActive && !f.placeholder?.trim())
+    .map((f) => f.label)
+);
+
+// Pratinjau menampilkan apa yang benar-benar dilihat pelanggan: tanpa label dan
+// dengan placeholder efektif ketika `hideFormLabel` aktif (TDD §4.5).
+const previewLabel = (field: any) =>
+  produkStore.item.hideFormLabel ? '' : field.label;
+
+const previewPlaceholder = (field: any) =>
+  effectivePlaceholder(field, !!produkStore.item.hideFormLabel);
+
 const vMaskaOption = ref({
   reversed: true,
   number: {
@@ -611,8 +630,20 @@ const onGudangSubmited = async () => {
 };
 
 onMounted(() => {
-  if (route.params.id) getData();
-  else initData();
+  // formConfigStore adalah singleton yang tidak pernah direset sendiri — tanpa ini
+  // pratinjau produk baru masih menampilkan konfigurasi produk yang dibuka sebelumnya.
+  formConfigStore.reset();
+
+  if (route.params.id) {
+    // Konfigurasi dimuat di sini, paralel dengan detail produk, bukan menunggu
+    // FormConfigTab ter-mount di step 2. Tanpa ini pratinjau "Data Penerima"
+    // kosong sampai pengguna menekan "Selanjutnya".
+    getData();
+    formConfigStore.onGetFormConfig(route.params.id as string);
+  } else {
+    initData();
+    formConfigStore.initForCreate();
+  }
 
   produkStore.item.idWorkspace = idWorkspace.value;
   formPage.value = 1;
@@ -815,6 +846,18 @@ onMounted(() => {
             v-if="produkStore.info.atributProduk.type === 'error'">
             {{ produkStore.info.atributProduk.message }}
           </span>
+
+          <div class="border-top-1-solid-neutral m-16-top p-16-top">
+            <SwitchButton
+              :value="produkStore.item.hidePrice"
+              label="Sembunyikan harga"
+              @input="produkStore.item.hidePrice = $event" />
+            <p class="fz-px-12 neutral-900 m-4-top">
+              Harga produk di atas nama produk tidak ditampilkan di halaman
+              checkout. Harga tetap dikirim pada pesan WhatsApp konfirmasi
+              pesanan.
+            </p>
+          </div>
         </div>
         <div class="card">
           <p class="primary fw-bold m-16-bottom">Pembayaran</p>
@@ -1048,6 +1091,41 @@ onMounted(() => {
 
         <div class="m-16-bottom">
           <p class="primary fw-bold m-8-bottom">Konfigurasi Form Checkout</p>
+
+          <div class="card m-8-bottom">
+            <SwitchButton
+              :value="produkStore.item.hideFormLabel"
+              label="Sembunyikan semua label form"
+              @input="produkStore.item.hideFormLabel = $event" />
+            <p class="fz-px-12 neutral-900 m-4-top">
+              Pelanggan hanya melihat placeholder sebagai petunjuk pengisian.
+              Setelan ini bagian dari produk — tersimpan lewat tombol
+              <span class="fw-bold">Simpan</span>, bukan
+              <span class="fw-bold">Simpan Konfigurasi</span>.
+            </p>
+
+            <!-- Placeholder menjadi satu-satunya petunjuk saat label disembunyikan.
+                 Peringatan ini informatif — tidak memblokir penyimpanan (TDD §4.4). -->
+            <div
+              v-if="
+                produkStore.item.hideFormLabel &&
+                fieldsWithoutPlaceholder.length > 0
+              "
+              class="warning-100-bg card m-8-top d-flex gap-8">
+              <alertOutline class="warning" />
+              <div>
+                <p class="fz-px-12 m-0">
+                  {{ fieldsWithoutPlaceholder.length }} field aktif di bawah
+                  belum memiliki placeholder. Ketika label disembunyikan, field
+                  tersebut akan tampil tanpa petunjuk apa pun.
+                </p>
+                <p class="fz-px-12 fw-bold m-4-top m-0">
+                  {{ fieldsWithoutPlaceholder.join(', ') }}
+                </p>
+              </div>
+            </div>
+          </div>
+
           <FormConfigTab :id-produk="produkId" />
         </div>
 
@@ -1354,6 +1432,7 @@ onMounted(() => {
             <h2
               class="ff-poppins product-price"
               v-if="
+                !produkStore.item.hidePrice &&
                 produkStore.item.atributProduk &&
                 produkStore.item.atributProduk.length > 0
               ">
@@ -1378,23 +1457,22 @@ onMounted(() => {
           <section class="product-option">
             <p class="title ff-open-sans">Pilihan Produk</p>
             <div class="product-option-list">
+              <!-- Satu elemen per varian — lihat catatan pada halaman checkout. -->
               <div
                 class="product-option-item"
                 v-for="option in produkStore.item.atributProduk"
                 :key="option.id">
-                <div class="product-option-item">
-                  <input
-                    type="radio"
-                    name="product-option"
-                    :id="'option-' + option.id"
-                    :value="option.id" />
-                  <label :for="'option-' + option.id">
-                    <span class="text">{{ option.deskripsi }}</span>
-                    <span class="price">{{
-                      setMoneyDelimiter(option.harga)
-                    }}</span></label
-                  >
-                </div>
+                <input
+                  type="radio"
+                  name="product-option"
+                  :id="'option-' + option.id"
+                  :value="option.id" />
+                <label :for="'option-' + option.id">
+                  <span class="text">{{ option.deskripsi }}</span>
+                  <span class="price">{{
+                    setMoneyDelimiter(option.harga)
+                  }}</span></label
+                >
               </div>
             </div>
           </section>
@@ -1408,25 +1486,27 @@ onMounted(() => {
                 <TextAreaCustom
                   v-if="field.fieldType === 'TEXTAREA'"
                   readonly
-                  :label="field.label"
-                  :placeholder="field.placeholder || ''" />
+                  :label="previewLabel(field)"
+                  :placeholder="previewPlaceholder(field)" />
                 <SelectCustom
                   v-else-if="field.fieldType === 'SELECT'"
                   readonly
-                  :label="field.label"
-                  :placeholder="field.placeholder || ''"
+                  :label="previewLabel(field)"
+                  :placeholder="previewPlaceholder(field)"
                   :list="previewOptions(field.options)" />
                 <SelectCustom
                   v-else-if="isLocationPreview(field.fieldType)"
                   readonly
-                  :label="field.label"
-                  :placeholder="field.placeholder || 'Pilih ' + field.label"
+                  :label="previewLabel(field)"
+                  :placeholder="
+                    previewPlaceholder(field) || 'Pilih ' + field.label
+                  "
                   :list="[]" />
                 <InputCustom
                   v-else
                   readonly
-                  :label="field.label"
-                  :placeholder="field.placeholder || ''" />
+                  :label="previewLabel(field)"
+                  :placeholder="previewPlaceholder(field)" />
               </div>
             </div>
             <div class="payment-method">

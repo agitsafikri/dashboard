@@ -31,9 +31,22 @@ let pendingNav: null | ((v?: boolean) => void) = null;
 
 const isEditMode = computed(() => !!props.idProduk);
 
+/**
+ * Konfigurasi sudah dimuat lebih dahulu oleh FormProduk agar pratinjau terisi
+ * sejak step 1. Komponen ini hanya memuat bila store belum memuat produk yang
+ * sedang dibuka.
+ *
+ * Penjaga ini juga mencegah kehilangan data: komponen ini berada di dalam
+ * `v-if="formPage === 2"`, sehingga step 2 → Kembali → step 2 me-mount ulang
+ * komponen. Tanpa penjaga, `onGetFormConfig` menimpa `fields` dan seluruh
+ * perubahan yang belum disimpan hilang.
+ */
 const load = () => {
-  if (props.idProduk) store.onGetFormConfig(props.idProduk);
-  else store.initForCreate();
+  if (props.idProduk) {
+    if (store.idProduk !== props.idProduk) store.onGetFormConfig(props.idProduk);
+  } else if (store.fields.length === 0) {
+    store.initForCreate();
+  }
 };
 
 onMounted(load);

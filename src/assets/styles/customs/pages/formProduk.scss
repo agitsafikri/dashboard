@@ -110,15 +110,17 @@
             display: flex;
             flex-direction: column;
             gap: 0.5rem;
-            border: 1px solid map.get(color.$colors, neutral, 600);
-            border-radius: 10px;
-            padding: 1.5rem 1rem;
 
+            // Kotak berada di tiap varian, bukan di pembungkusnya — bingkai pada
+            // keduanya menghasilkan kotak di dalam kotak.
             .product-option-item {
               display: flex;
               align-items: center;
               cursor: pointer;
               width: 100%;
+              border: 1px solid map.get(color.$colors, neutral, 600);
+              border-radius: 10px;
+              padding: 0.875rem 1rem;
 
               label {
                 margin-left: 5px;
@@ -151,15 +153,17 @@
               display: flex;
               flex-direction: column;
               gap: 0.5rem;
-              border: 1px solid map.get(color.$colors, neutral, 600);
-              border-radius: 10px;
-              padding: 1.5rem 1rem;
 
+              // Kotak berada di tiap metode, bukan di pembungkusnya — sejalan
+              // dengan .product-option-item.
               .payment-method-item {
                 display: flex;
                 align-items: center;
                 cursor: pointer;
                 width: 100%;
+                border: 1px solid map.get(color.$colors, neutral, 600);
+                border-radius: 10px;
+                padding: 0.875rem 1rem;
 
                 label {
                   width: 100%;

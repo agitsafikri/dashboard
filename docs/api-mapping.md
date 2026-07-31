@@ -830,17 +830,21 @@ id: any  (product to copy)
 
 ---
 
-### POST `/produk/uploadFile`
+### POST `/master/saktiform-media` *(Produk context)*
 | Field | Value |
 |---|---|
 | **Module** | Produk |
 | **Store** | `useProdukStore` → `onUploadProductFile()` |
 | **Used in** | `src/modules/produk/components/FormProduk.vue` (image upload) |
 
+> Menggantikan `POST /produk/uploadFile`. Endpoint yang sama dipakai template chat dan campaign — lihat [api-reference.md §6.8](./api-reference.md).
+
 **Request** — `multipart/form-data`
 ```
 file: File
 ```
+
+Store meneruskan objek `{ url, name, size, file, type }` apa adanya; axios mengubahnya menjadi FormData sehingga field `file` terkirim sesuai kontrak.
 
 **Response `data`** — uploaded file URL string
 

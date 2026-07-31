@@ -233,7 +233,7 @@ export const useCampaignStore = defineStore('campaignStore', {
     async uploadMedia(file: File): Promise<string | null> {
       try {
         const fd = new FormData(); fd.append('file', file)
-        const response: any = await uploadData('api_url', 'master/saktiform-media', fd)
+        const response: any = await uploadData('api_url', 'master/upload-file', fd)
         return response.data.data as string
       } catch (err: any) {
         alertStore.setAlert(err.response?.data?.message || 'Jaringan Bermasalah', 'danger')
