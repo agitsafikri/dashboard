@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import contentCopy from 'icons/ContentCopy.vue';
 import deleteOutline from 'icons/DeleteOutline.vue';
+import openInNew from 'icons/OpenInNew.vue';
 import plus from 'icons/Plus.vue';
 import squareEditOutline from 'icons/SquareEditOutline.vue';
 import { setDelimiter, setMoneyDelimiter } from '~/functions/delimiter';
@@ -152,6 +153,24 @@ const deleteData = async (isBulk: boolean) => {
   if (response.success) getData();
 
   closeModal();
+};
+
+const getViewPageUrl = (item: any) => {
+  const slug = (item?.urlCheckout || '').trim();
+  if (!slug) return '';
+  if (/^https?:\/\//i.test(slug)) return slug;
+
+  const domain = (selectedDomain.value.name || '').trim().replace(/\/+$/, '');
+  if (!domain) return '';
+
+  const base = /^https?:\/\//i.test(domain) ? domain : `https://${domain}`;
+  return `${base}/${slug.replace(/^\/+/, '')}`;
+};
+
+const openViewPage = (item: any) => {
+  const url = getViewPageUrl(item);
+  if (!url) return;
+  window.open(url, '_blank', 'noopener,noreferrer');
 };
 
 const redirectToEdit = (item: any) => {
@@ -327,6 +346,18 @@ onMounted(() => {
           class="object-contain" />
       </div>
     </template>
+    <template #namaProduk="props">
+      <div class="d-flex flex-direction-column gap-4">
+        <span>{{ props.row.namaProduk || '-' }}</span>
+        <span
+          v-if="getViewPageUrl(props.row)"
+          class="view-page-link d-flex align-items-center gap-4 w-fit fw-normal secondary cursor-pointer"
+          @click="openViewPage(props.row)">
+          <openInNew :size="14" />
+          <span>View Page</span>
+        </span>
+      </div>
+    </template>
     <template #harga="props">
       {{ setMoneyDelimiter(props.row.harga) }}
     </template>
@@ -355,3 +386,9 @@ onMounted(() => {
     </template>
   </Table>
 </template>
+
+<style scoped>
+.view-page-link:hover span {
+  text-decoration: underline;
+}
+</style>
