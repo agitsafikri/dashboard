@@ -663,6 +663,14 @@ onMounted(() => {
         height="50"
         class="object-cover" />
     </template>
+    <template #namaCustomer="props">
+      <div class="d-flex flex-direction-column">
+        <span>{{ props.row.namaCustomer || '-' }}</span>
+        <span class="fz-em-08 neutral-900">{{
+          props.row.nomorWhatsapp || '-'
+        }}</span>
+      </div>
+    </template>
     <template #price="props">
       {{ setMoneyDelimiter(props.row.price) }}
     </template>
