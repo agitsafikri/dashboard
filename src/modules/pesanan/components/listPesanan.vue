@@ -123,6 +123,7 @@ const request = reactive({
   tanggalAkhirPaid: '',
   tanggalAwalOrder: '',
   tanggalAkhirOrder: '',
+  isDouble: false,
   workspaceId: authStore.user.activeWorkspace.id,
 });
 const selectedIds = ref<(number | string)[]>([]);
@@ -214,6 +215,7 @@ const getData = async () => {
   delete params.roStatus;
   delete params.roJenisPembayaran;
   delete params.roStatusEkspor;
+  if (!params.isDouble) delete params.isDouble;
 
   const response = await pesananStore.onIndex(params);
   if (response.success) {
@@ -335,6 +337,7 @@ const exportData = async () => {
     delete params.roStatus;
     delete params.roJenisPembayaran;
     delete params.roStatusEkspor;
+    if (!params.isDouble) delete params.isDouble;
 
     const response = await pesananStore.onExport(params);
     const url = window.URL.createObjectURL(new Blob([response]));
@@ -578,7 +581,12 @@ onMounted(() => {
         {{ formatDateTime(request.tanggalAkhirOrder) }}
       </div>
     </div>
-    <div class="add-on-action d-flex gap-8">
+    <div class="add-on-action d-flex align-items-center gap-8">
+      <SwitchButton
+        label="Duplicate Order"
+        :value="request.isDouble"
+        :disabled="loading !== null"
+        @input="(value: boolean) => setFilter('isDouble', value)" />
       <ButtonCustom
         type="outline"
         color="secondary"

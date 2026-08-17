@@ -13,7 +13,7 @@ RUN npm install -g pnpm@9
 # is fixed at build time. Override per environment with --build-arg.
 ARG NODE_ENV=production
 ARG VITE_PATH=/
-ARG VITE_BASE_URL=http://localhost:8082/
+ARG VITE_BASE_URL=http://103.13.206.34:8080/
 
 # Install dependencies first for better layer caching.
 # --prod=false forces devDependencies (vite, plugins, vue-tsc) to install even
@@ -46,3 +46,20 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD wget -qO- http://127.0.0.1:3001/ >/dev/null 2>&1 || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]
+
+# FROM node:22-alpine
+
+# WORKDIR /app
+
+# COPY package.json pnpm-lock.yaml* ./
+
+# RUN corepack enable
+# RUN pnpm install
+
+# COPY . .
+
+# RUN pnpm build
+
+# EXPOSE 3001
+
+# CMD ["pnpm","preview","--host","0.0.0.0","--port","3001"]
