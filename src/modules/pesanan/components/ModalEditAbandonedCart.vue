@@ -66,20 +66,23 @@ const fetchDetail = async () => {
     // Map to form
     form.value.id = detail.value.id;
     form.value.namaLengkap = detail.value.namaCustomer;
-    form.value.nomorWhatsapp = detail.value.nomorWhatsapp;
+    // '+62' sudah jadi teks tetap pada mask input, jadi kode negara dilepas
+    // agar tidak terbaca dobel (mis. 6289999 -> +62 6289 999)
+    form.value.nomorWhatsapp = (detail.value.nomorWhatsapp || '').replace(
+      /^62/,
+      ''
+    );
     form.value.alamat = detail.value.alamat;
     form.value.idProvinsi = detail.value.provinsi?.id;
     form.value.idKota = detail.value.kota?.id;
     form.value.idKecamatan = detail.value.kecamatan?.id;
     form.value.idProduk = detail.value.idProduk;
-    form.value.idAtributProduk = detail.value.atributProduk?.id;
+    form.value.idAtributProduk = detail.value.idAtributProduk;
     form.value.metodePembayaran = detail.value.metodePembayaran;
-    selectedProvince.value = detail.value?.provinsi?.provinceName;
-    selectedCity.value = detail.value?.kota?.cityName;
-    selectedDistrict.value = detail.value?.kecamatan?.districtName;
+    selectedProvince.value = detail.value?.provinsi?.nama;
+    selectedCity.value = detail.value?.kota?.nama;
+    selectedDistrict.value = detail.value?.kecamatan?.nama;
     selectedProduct.value = detail.value?.namaProduk;
-    selectedVariation.value = detail.value?.atributProduk?.deskripsi;
-    variationPrice.value = detail.value?.atributProduk?.harga;
 
     // Initial fetch for location dependent dropdowns
     if (form.value.idProvinsi)
@@ -90,8 +93,20 @@ const fetchDetail = async () => {
 
   // 2. Fetch Product List
   await produkStore.onList(workspaceId.value);
-  await produkStore.onGetProductAttribute(form.value.idProduk);
-  await produkStore.onGetProductPayment(form.value.idProduk);
+  if (form.value.idProduk) {
+    await produkStore.onGetProductAttribute(form.value.idProduk);
+    await produkStore.onGetProductPayment(form.value.idProduk);
+  }
+
+  // Respons detail hanya membawa idAtributProduk (tanpa deskripsi/harga),
+  // jadi label & harga variasi diambil dari daftar atribut produk.
+  const attribute = produkStore.availableAttributes.find(
+    (attr: any) => attr.value === form.value.idAtributProduk
+  );
+  selectedVariation.value = attribute?.name ?? null;
+  variationPrice.value = attribute?.harga ?? null;
+  // variasi sudah tidak ada pada produk -> kosongkan agar wajib dipilih ulang
+  if (!attribute) form.value.idAtributProduk = '';
 
   loading.value = false;
 };
