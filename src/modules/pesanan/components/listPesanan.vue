@@ -106,7 +106,7 @@ const request = reactive({
   sortDirection: 'desc' as 'asc' | 'desc',
   totalPage: 1,
   search: '',
-  searchBy: '',
+  searchBy: 'orderCode',
   idProvinsi: null,
   provinsi: '',
   idKota: null,
@@ -129,10 +129,6 @@ const request = reactive({
 const selectedIds = ref<(number | string)[]>([]);
 const searchCategoryList = ref([
   {
-    name: 'Semua',
-    value: '',
-  },
-  {
     name: 'ID Pesanan',
     value: 'orderCode',
   },
@@ -140,10 +136,18 @@ const searchCategoryList = ref([
     name: 'Nama Produk',
     value: 'namaProduk',
   },
+  {
+    name: 'Nama Customer',
+    value: 'namaCustomer',
+  },
+  {
+    name: 'Nomor Whatsapp',
+    value: 'nomorWhatsapp',
+  },
 ]);
 const searchCategory = ref({
-  name: 'Semua',
-  value: '',
+  name: 'ID Pesanan',
+  value: 'orderCode',
 });
 const selectedAction = ref<{ name: string; value: string } | null>(null);
 const listStatus = ref([
@@ -328,8 +332,6 @@ const exportData = async () => {
     delete params.show;
     delete params.sort;
     delete params.sortDirection;
-    delete params.search;
-    delete params.searchBy;
     delete params.totalPage;
     delete params.provinsi;
     delete params.kota;
@@ -663,6 +665,13 @@ onMounted(() => {
         height="50"
         class="object-cover" />
     </template>
+    <template #orderCode="props">
+      <span
+        class="order-code-link primary fw-bold cursor-pointer"
+        @click="openModal('detail', props.row)">
+        {{ props.row.orderCode || '-' }}
+      </span>
+    </template>
     <template #namaCustomer="props">
       <div class="d-flex flex-direction-column">
         <span>{{ props.row.namaCustomer || '-' }}</span>
@@ -712,3 +721,9 @@ onMounted(() => {
     </template>
   </Table>
 </template>
+
+<style scoped>
+.order-code-link:hover {
+  text-decoration: underline;
+}
+</style>

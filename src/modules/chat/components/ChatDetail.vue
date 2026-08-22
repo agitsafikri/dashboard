@@ -56,6 +56,8 @@ const showFilterModal = ref(false);
 const searchQuery = ref('');
 const templateList = ref<any[]>([]);
 const templateSearchQuery = ref('');
+// keyword terakhir yang berhasil di-fetch, mencegah request duplikat
+const lastTemplateSearch = ref<string | null>(null);
 const isLoadingTemplates = ref(false);
 const isGeneratingTemplate = ref(false);
 const historyPagination = ref({
@@ -64,6 +66,23 @@ const historyPagination = ref({
   totalPages: 1,
   isLoading: false,
 });
+// STATE SLASH COMMAND (quick chat via '/')
+const showSlashCommand = ref(false);
+const slashTemplates = ref<any[]>([]);
+const slashKeyword = ref('');
+const slashActiveIndex = ref(0);
+const isLoadingSlash = ref(false);
+const slashListRef = ref<HTMLElement | null>(null);
+const slashPagination = ref({
+  page: 1,
+  limit: 10,
+  totalPages: 1,
+  isLoading: false,
+});
+// nilai terakhir yang diisi program (bukan diketik user), penanda untuk watcher
+const programmaticText = ref<string | null>(null);
+let slashSearchTimeout: any = null;
+let templateSearchTimeout: any = null;
 // STATE UPLOAD FILE
 const selectedFile = ref<File | null>(null);
 const previewUrl = ref<string | null>(null);
@@ -170,11 +189,17 @@ const fetchTemplates = async (isLoadMore = false) => {
     historyPagination.value.isLoading = true;
   }
 
+  const keywordOnRequest = templateSearchQuery.value.trim();
+
   try {
     const res = await chatStore.quickChat(
       historyPagination.value.page,
-      historyPagination.value.limit
+      historyPagination.value.limit,
+      keywordOnRequest
     );
+
+    // abaikan respons yang sudah basi (user keburu mengetik lagi)
+    if (keywordOnRequest !== templateSearchQuery.value.trim()) return;
 
     if (res.success) {
       const newTemplates = res.data.content || [];
@@ -185,6 +210,7 @@ const fetchTemplates = async (isLoadMore = false) => {
       } else {
         templateList.value = newTemplates;
       }
+      lastTemplateSearch.value = keywordOnRequest;
     }
   } catch (error) {
     console.error('Gagal ambil template:', error);
@@ -199,6 +225,7 @@ const handleQuickChat = async () => {
   if (!props.chat?.id) return;
 
   templateSearchQuery.value = '';
+  lastTemplateSearch.value = '';
   await fetchTemplates();
 };
 
@@ -227,6 +254,7 @@ const handleSelectTemplate = async (template: any) => {
     });
 
     if (res.success) {
+      programmaticText.value = res.data.message;
       messageText.value = res.data.message;
       showFilterModal.value = false;
     } else {
@@ -239,13 +267,170 @@ const handleSelectTemplate = async (template: any) => {
   }
 };
 
-const filteredTemplates = computed(() => {
-  if (!templateSearchQuery.value) return templateList.value;
-  return templateList.value.filter((t) =>
-    t.namaTemplate
-      .toLowerCase()
-      .includes(templateSearchQuery.value.toLowerCase())
-  );
+// QUICK CHAT VIA '/' (SLASH COMMAND)
+const closeSlashCommand = () => {
+  if (slashSearchTimeout) clearTimeout(slashSearchTimeout);
+  showSlashCommand.value = false;
+  slashTemplates.value = [];
+  slashKeyword.value = '';
+  slashActiveIndex.value = 0;
+  slashPagination.value.page = 1;
+  slashPagination.value.totalPages = 1;
+};
+
+const fetchSlashTemplates = async (isLoadMore = false) => {
+  if (!isLoadMore) {
+    slashPagination.value.page = 1;
+    isLoadingSlash.value = true;
+  } else {
+    slashPagination.value.isLoading = true;
+  }
+
+  const keywordOnRequest = slashKeyword.value;
+
+  try {
+    const res = await chatStore.quickChat(
+      slashPagination.value.page,
+      slashPagination.value.limit,
+      keywordOnRequest.trim()
+    );
+
+    // abaikan respons yang sudah basi (user keburu mengetik lagi)
+    if (keywordOnRequest !== slashKeyword.value) return;
+
+    if (res.success) {
+      const newTemplates = res.data.content || [];
+      slashPagination.value.totalPages = res.data.totalPages || 1;
+
+      if (isLoadMore) {
+        slashTemplates.value.push(...newTemplates);
+      } else {
+        slashTemplates.value = newTemplates;
+        slashActiveIndex.value = 0;
+      }
+    }
+  } catch (error) {
+    console.error('Gagal ambil template quick chat:', error);
+  } finally {
+    isLoadingSlash.value = false;
+    slashPagination.value.isLoading = false;
+  }
+};
+
+const handleSlashScroll = async (e: Event) => {
+  const target = e.target as HTMLElement;
+  if (target.scrollTop + target.clientHeight >= target.scrollHeight - 10) {
+    if (
+      slashPagination.value.page < slashPagination.value.totalPages &&
+      !slashPagination.value.isLoading
+    ) {
+      slashPagination.value.page++;
+      await fetchSlashTemplates(true);
+    }
+  }
+};
+
+// '/' hanya aktif bila diketik sebagai karakter pertama pada kolom kosong
+watch(messageText, (value) => {
+  // teks hasil generate template tidak boleh memicu popup
+  if (programmaticText.value !== null && value === programmaticText.value) {
+    programmaticText.value = null;
+    closeSlashCommand();
+    return;
+  }
+  programmaticText.value = null;
+
+  if (!value.startsWith('/')) {
+    if (showSlashCommand.value) closeSlashCommand();
+    return;
+  }
+
+  const keyword = value.slice(1).trimStart();
+  const wasOpen = showSlashCommand.value;
+  showSlashCommand.value = true;
+  slashKeyword.value = keyword;
+
+  if (slashSearchTimeout) clearTimeout(slashSearchTimeout);
+  if (!wasOpen) {
+    fetchSlashTemplates();
+  } else {
+    slashSearchTimeout = setTimeout(() => fetchSlashTemplates(), 300);
+  }
+});
+
+const scrollActiveSlashIntoView = async () => {
+  await nextTick();
+  const list = slashListRef.value;
+  if (!list) return;
+  const item = list.children[slashActiveIndex.value] as HTMLElement | undefined;
+  item?.scrollIntoView({ block: 'nearest' });
+};
+
+const moveSlashActive = (step: number) => {
+  const total = slashTemplates.value.length;
+  if (!total) return;
+  slashActiveIndex.value = (slashActiveIndex.value + step + total) % total;
+  scrollActiveSlashIntoView();
+};
+
+// panah hanya dibajak saat popup terbuka, agar kursor input tetap normal
+const handleSlashArrow = (e: KeyboardEvent, step: number) => {
+  if (!showSlashCommand.value) return;
+  e.preventDefault();
+  moveSlashActive(step);
+};
+
+const handleSelectSlashTemplate = async (template: any) => {
+  if (!template || !props.chat?.id || isGeneratingTemplate.value) return;
+
+  isGeneratingTemplate.value = true;
+
+  try {
+    const res = await chatStore.generateQuickChatMessage({
+      conversationId: String(props.chat.id),
+      templateId: String(template.id),
+    });
+
+    if (res.success) {
+      programmaticText.value = res.data.message;
+      messageText.value = res.data.message;
+      closeSlashCommand();
+    } else {
+      console.error('Gagal generate template:', res.message);
+    }
+  } catch (error) {
+    console.error('Error generate template:', error);
+  } finally {
+    isGeneratingTemplate.value = false;
+  }
+};
+
+// Enter memilih template saat popup terbuka, selain itu mengirim pesan
+const handleInputEnter = (e: KeyboardEvent) => {
+  if (e.isComposing) return;
+
+  if (showSlashCommand.value) {
+    e.preventDefault();
+    handleSelectSlashTemplate(slashTemplates.value[slashActiveIndex.value]);
+    return;
+  }
+
+  handleSendClick();
+};
+
+// pencarian template di modal: fetch ulang ke server (bukan filter lokal)
+watch(templateSearchQuery, (value) => {
+  if (!showFilterModal.value) return;
+  if (templateSearchTimeout) clearTimeout(templateSearchTimeout);
+  templateSearchTimeout = setTimeout(() => {
+    if (value.trim() === lastTemplateSearch.value) return;
+    fetchTemplates();
+  }, 300);
+});
+
+// batalkan pencarian yang masih menunggu saat modal ditutup
+watch(showFilterModal, (isOpen) => {
+  if (!isOpen && templateSearchTimeout) clearTimeout(templateSearchTimeout);
 });
 
 // SEARCH CHAT
@@ -609,7 +794,61 @@ const formatChatDate = (dateString: string) => {
 
           <div
             v-else-if="activeTab === 'assigned' && chat?.status !== 'closed'"
-            class="d-flex flex-direction-column border-1-solid-neutral border-radius-2 white-bg">
+            class="position-relative d-flex flex-direction-column border-1-solid-neutral border-radius-2 white-bg">
+            <div
+              v-if="showSlashCommand"
+              class="slash-command-popup position-absolute white-bg border-1-solid-neutral border-radius-4 shadow-custom">
+              <div
+                class="p-8-x p-5-y border-bottom-1-solid-neutral d-flex justify-content-space-between align-items-center">
+                <span class="fz-px-12 fw-bold primary">Quick Chat</span>
+                <span class="fz-em-07 neutral-500">
+                  &uarr;&darr; pilih &middot; Enter gunakan &middot; Esc tutup
+                </span>
+              </div>
+
+              <div v-if="isGeneratingTemplate" class="p-10 primary fw-bold fz-px-12">
+                Sedang membuat pesan...
+              </div>
+
+              <div
+                v-else-if="isLoadingSlash"
+                class="p-10 neutral-500 fz-px-12">
+                Memuat template...
+              </div>
+
+              <div
+                v-else-if="slashTemplates.length === 0"
+                class="p-10 neutral-500 fz-px-12">
+                Template tidak ditemukan.
+              </div>
+
+              <div
+                v-else
+                ref="slashListRef"
+                class="slash-command-list overflow-y-auto"
+                @scroll="handleSlashScroll">
+                <div
+                  v-for="(item, index) in slashTemplates"
+                  :key="item.id"
+                  class="slash-command-item p-8-x p-5-y cursor-pointer"
+                  :class="{ 'slash-command-item--active': index === slashActiveIndex }"
+                  @mouseenter="slashActiveIndex = index"
+                  @mousedown.prevent="handleSelectSlashTemplate(item)">
+                  <div class="fz-px-12 fw-bold">{{ item.namaTemplate }}</div>
+                  <div
+                    v-if="item.kategori"
+                    class="fz-em-07 neutral-500 text-uppercase">
+                    {{ item.kategori }}
+                  </div>
+                </div>
+                <div
+                  v-if="slashPagination.isLoading"
+                  class="p-8 text-center neutral-400 fz-em-07">
+                  Memuat template lainnya...
+                </div>
+              </div>
+            </div>
+
             <div
               v-if="selectedFile"
               class="p-10 border-bottom-1-solid-neutral d-flex align-items-center gap-10">
@@ -680,11 +919,14 @@ const formatChatDate = (dateString: string) => {
                 <input
                   type="text"
                   v-model="messageText"
-                  @keyup.enter="handleSendClick"
+                  @keydown.enter="handleInputEnter"
+                  @keydown.down="handleSlashArrow($event, 1)"
+                  @keydown.up="handleSlashArrow($event, -1)"
+                  @keydown.esc="closeSlashCommand"
                   :placeholder="
                     selectedFile
                       ? 'Tambahkan keterangan (opsional)...'
-                      : 'Type a message...'
+                      : 'Ketik pesan, atau / untuk quick chat...'
                   "
                   class="p-40-right w-p-100 p-10-left"
                   style="border-radius: 0%" />
@@ -753,7 +995,7 @@ const formatChatDate = (dateString: string) => {
           style="max-height: 300px"
           @scroll="handleTemplateScroll">
           <div
-            v-for="item in filteredTemplates"
+            v-for="item in templateList"
             :key="item.id"
             @click="!isGeneratingTemplate && handleSelectTemplate(item)"
             class="border-1-solid-neutral p-10 cursor-pointer hover-bg-neutral-50 border-radius-4 mb-5 transition-all"
@@ -798,6 +1040,23 @@ const formatChatDate = (dateString: string) => {
 }
 .custom-scrollbar {
   scrollbar-width: thin;
+}
+
+.slash-command-popup {
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  overflow: hidden;
+}
+
+.slash-command-list {
+  max-height: 220px;
+}
+
+.slash-command-item:hover,
+.slash-command-item--active {
+  background-color: #e1f1fa;
 }
 
 @media (max-width: 768px) {

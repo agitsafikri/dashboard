@@ -294,15 +294,16 @@ export const useChatStore = defineStore('chatStore', {
       }
     },
 
-    async quickChat(page = 1, limit = 10) {
+    async quickChat(page = 1, limit = 10, search = '') {
       try {
         const authStore = useAuthStore();
         const workspaceId = authStore.user.activeWorkspace?.id;
-        const params = {
+        const params: any = {
           workspaceId: workspaceId,
           page: page,
           limit: limit,
         };
+        if (search) params.search = search;
 
         const response = await getData('api_url', `/template`, params);
 

@@ -159,6 +159,11 @@ const onSetSearchCategory = (data: any) => {
   emits('setSearchCategory', searchCategoryValue.value);
 };
 
+// debounce pencarian: ikut setiap perubahan nilai (termasuk paste), bukan keyup
+watch(searchValue, () => {
+  handleTimer();
+});
+
 watch(
   () => props.isWithCheckbox,
   () => {
@@ -189,18 +194,17 @@ watch(
         :list="searchCategorylist"
         :selected="searchCategoryValue"
         :ro-value="searchCategoryName"
-        :loading="loading"
         :with-message="false"
         @select="onSetSearchCategory($event)" />
+      <!-- sengaja tanpa :loading — skeleton meng-unmount <input> dan membuat
+           kursor/fokus hilang tiap kali data di-fetch -->
       <InputCustom
         placeholder="Cari"
         custom-class="white-bg"
         :with-message="false"
-        :loading="loading"
         field-id="search"
         field-name="search"
-        v-model="searchValue"
-        @keyup="handleTimer()">
+        v-model="searchValue">
         <template #suffix-icon="{ class: cls }">
           <magnify :class="cls" @click="onSearch()" />
         </template>
