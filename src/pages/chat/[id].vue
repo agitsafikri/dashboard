@@ -57,6 +57,10 @@ const fullAddress = computed(() => {
   return parts.join(', ');
 });
 
+const paymentLabel = computed(() =>
+  formatPaymentMethod(order.value?.metodePembayaran)
+);
+
 const productPrice = computed(() => {
   return Number(order.value?.atributProduk?.harga || 0);
 });
@@ -109,6 +113,10 @@ const formatRp = (val: number) => {
             PIC <span class="fw-normal">{{ order.handlyBy || '' }}</span>
           </p>
           <Badge variant="paid" />
+          <p class="fw-bold">
+            Metode Pembayaran :
+            <span class="fw-normal">{{ paymentLabel }}</span>
+          </p>
           <p class="fw-bold">
             Tanggal Order :
             <span class="fw-normal">{{ formatDate(order.tanggalOrder) }}</span>

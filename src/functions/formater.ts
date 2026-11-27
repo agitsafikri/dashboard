@@ -4,6 +4,15 @@ export const formatPhoneNumber = (number: string) => {
 
 export const removeSnakeCase = (str: string) => str.replace(/_/g, ' ');
 
+// COD tetap huruf besar; enum lain dirapikan (BANK_TRANSFER -> Bank Transfer).
+// convertSentenceCase tidak dipakai karena menghasilkan "Cod".
+export const formatPaymentMethod = (method: string) => {
+  if (!method) return '-';
+  if (method === 'COD') return 'COD';
+  if (method === 'BANK_TRANSFER') return 'Bank Transfer';
+  return removeSnakeCase(method);
+};
+
 // sample input: "CUSTOMER_SERVICE" => "Customer Service"
 export const convertSentenceCase = (str: string) => {
   let strings = str.split('_');

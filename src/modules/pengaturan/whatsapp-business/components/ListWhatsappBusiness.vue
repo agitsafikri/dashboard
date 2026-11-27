@@ -429,7 +429,6 @@ onMounted(() => {
           class="cursor-pointer primary"
           @click="openModal('edit', props.row)" /> -->
         <connection
-          v-if="props.row.status === 'DISCONNECTED'"
           class="cursor-pointer secondary"
           @click="openModal('connect', props.row)" />
         <deleteOutline

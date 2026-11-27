@@ -3,6 +3,20 @@ import { ref, watch, nextTick, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '~/modules/auth/stores/authStore';
 import { useChatStore } from '~/modules/chat/store/chatStore';
+import { useAlertStore } from '~/stores/alertStore';
+import type {
+  ChatAttachment,
+  SendDoneCallback,
+  TemplateAttachment,
+} from '~/modules/chat/types';
+import {
+  ACCEPT_FILE,
+  MAX_FILE_BYTES,
+  MAX_IMAGES,
+  formatFileSize,
+  isAcceptedFile,
+  isImageFile,
+} from '~/modules/chat/utils/attachment';
 
 // Components
 import Dropdown from '~/modules/chat/components/Dropdown.vue';
@@ -20,6 +34,7 @@ import chatProcessingOutline from 'icons/ChatProcessingOutline.vue';
 import informationOutline from 'icons/InformationOutline.vue';
 import chevronLeft from 'icons/ChevronLeft.vue';
 import tagOutline from 'icons/TagOutline.vue';
+import imageOutline from 'icons/ImageOutline.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -37,7 +52,12 @@ const emit = defineEmits<{
   (e: 'takeover'): void;
   (e: 'update:activeTab', tab: 'assigned' | 'unassigned'): void;
   (e: 'back'): void;
-  (e: 'send-message', text: string, file: File | null): void;
+  (
+    e: 'send-message',
+    text: string,
+    attachments: ChatAttachment[],
+    done: SendDoneCallback
+  ): void;
   (e: 'load-more'): void;
   (e: 'search', keyword: string): void;
   (e: 'update-chat', data: any): void;
@@ -46,6 +66,7 @@ const emit = defineEmits<{
 const router = useRouter();
 const chatStore = useChatStore();
 const authStore = useAuthStore();
+const alertStore = useAlertStore();
 
 // STATE
 const messageText = ref('');
@@ -83,37 +104,139 @@ const slashPagination = ref({
 const programmaticText = ref<string | null>(null);
 let slashSearchTimeout: any = null;
 let templateSearchTimeout: any = null;
-// STATE UPLOAD FILE
-const selectedFile = ref<File | null>(null);
-const previewUrl = ref<string | null>(null);
+// STATE UPLOAD FILE (multi lampiran, maks MAX_IMAGES gambar atau 1 dokumen)
+const attachments = ref<ChatAttachment[]>([]);
+const isSending = ref(false);
 const fileInputRef = ref<HTMLInputElement | null>(null);
 let searchTimeout: any = null;
 
+const imageCount = computed(
+  () => attachments.value.filter((a) => a.isImage).length
+);
+const hasDocument = computed(() => attachments.value.some((a) => !a.isImage));
+
 const triggerFileInput = () => {
+  if (isSending.value) return;
   fileInputRef.value?.click();
 };
 
 const handleFileSelect = (event: Event) => {
   const target = event.target as HTMLInputElement;
-  if (target.files && target.files.length > 0) {
-    const file = target.files[0];
-    selectedFile.value = file;
+  const picked = Array.from(target.files ?? []);
+  // reset agar file yang sama bisa dipilih ulang
+  target.value = '';
 
-    if (file.type.startsWith('image/')) {
-      previewUrl.value = URL.createObjectURL(file);
-    } else {
-      previewUrl.value = null;
+  let quotaHit = false;
+
+  for (const file of picked) {
+    if (!isAcceptedFile(file)) {
+      alertStore.setAlert('Tipe file tidak didukung', 'danger');
+      continue;
     }
+
+    if (file.size > MAX_FILE_BYTES) {
+      alertStore.setAlert(`${file.name} melebihi 10 MB`, 'danger');
+      continue;
+    }
+
+    const isImage = isImageFile(file);
+
+    // dokumen tidak boleh lebih dari satu & tidak boleh dicampur gambar
+    if ((!isImage || hasDocument.value) && attachments.value.length > 0) {
+      alertStore.setAlert(
+        'Dokumen tidak dapat digabung dengan lampiran lain',
+        'danger'
+      );
+      continue;
+    }
+
+    if (isImage && imageCount.value >= MAX_IMAGES) {
+      quotaHit = true;
+      continue;
+    }
+
+    attachments.value.push({
+      id: newAttachmentId(),
+      source: 'local',
+      file,
+      isImage,
+      previewUrl: isImage ? URL.createObjectURL(file) : null,
+    });
   }
-  if (target) target.value = '';
+
+  if (quotaHit) {
+    alertStore.setAlert(`Maksimal ${MAX_IMAGES} gambar per pengiriman`, 'danger');
+  }
 };
 
-const removeFile = () => {
-  selectedFile.value = null;
-  if (previewUrl.value) {
-    URL.revokeObjectURL(previewUrl.value);
-    previewUrl.value = null;
+const newAttachmentId = () =>
+  `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+const revokePreview = (item: ChatAttachment) => {
+  // hanya lampiran lokal yang memakai object URL; URL template milik server
+  if (item.source === 'local' && item.previewUrl) {
+    URL.revokeObjectURL(item.previewUrl);
   }
+};
+
+const removeAttachment = (id: string) => {
+  const target = attachments.value.find((a) => a.id === id);
+  if (target) revokePreview(target);
+  attachments.value = attachments.value.filter((a) => a.id !== id);
+};
+
+const clearAttachments = () => {
+  attachments.value.forEach(revokePreview);
+  attachments.value = [];
+};
+
+/** sisakan hanya lampiran yang belum terkirim (kasus gagal sebagian) */
+const keepOnlyAttachments = (ids: string[]) => {
+  const keep = new Set(ids);
+  attachments.value.filter((a) => !keep.has(a.id)).forEach(revokePreview);
+  attachments.value = attachments.value.filter((a) => keep.has(a.id));
+};
+
+/**
+ * Gambar template masuk ke composer sebagai lampiran siap kirim (URL publik).
+ * Lampiran template sebelumnya diganti, lampiran lokal dipertahankan.
+ */
+const applyTemplateImages = (urls: string[]) => {
+  // lampiran template tidak memakai object URL, cukup dibuang dari daftar
+  const locals = attachments.value.filter((a) => a.source === 'local');
+  attachments.value = locals;
+
+  if (!urls.length) return;
+
+  if (locals.some((a) => !a.isImage)) {
+    alertStore.setAlert(
+      'Hapus dokumen terlebih dahulu untuk menambahkan gambar template',
+      'danger'
+    );
+    return;
+  }
+
+  const quota = Math.max(0, MAX_IMAGES - locals.length);
+  const taken = urls.slice(0, quota);
+
+  if (taken.length < urls.length) {
+    alertStore.setAlert(
+      `Hanya ${taken.length} gambar template yang ditambahkan (maksimal ${MAX_IMAGES} gambar)`,
+      'danger'
+    );
+  }
+
+  // gambar template di depan: caption menempel di gambar katalog pertama
+  attachments.value = [
+    ...taken.map<TemplateAttachment>((url) => ({
+      id: newAttachmentId(),
+      source: 'template',
+      url,
+      isImage: true,
+      previewUrl: url,
+    })),
+    ...locals,
+  ];
 };
 
 // LABEL ASSIGN
@@ -162,10 +285,28 @@ watch(
 
 // ACTION HANDLERS
 const handleSendClick = () => {
-  if (!messageText.value.trim() && !selectedFile.value) return;
-  emit('send-message', messageText.value, selectedFile.value);
-  messageText.value = '';
-  removeFile();
+  if (isSending.value) return;
+  if (!messageText.value.trim() && attachments.value.length === 0) return;
+
+  isSending.value = true;
+  const chatIdAtSend = props.chat?.id;
+  const items = [...attachments.value];
+
+  emit('send-message', messageText.value, items, (result) => {
+    // hasil kiriman conversation lama tidak boleh mengubah composer yang aktif
+    if (props.chat?.id !== chatIdAtSend) return;
+
+    isSending.value = false;
+
+    if (result.ok) {
+      messageText.value = '';
+      clearAttachments();
+      return;
+    }
+
+    if (result.remainingIds) keepOnlyAttachments(result.remainingIds);
+    if (result.keepText === false) messageText.value = '';
+  });
 };
 
 const goToAddOrder = () => {
@@ -243,7 +384,7 @@ const handleTemplateScroll = async (e: Event) => {
 };
 
 const handleSelectTemplate = async (template: any) => {
-  if (!props.chat?.id) return;
+  if (!props.chat?.id || isSending.value) return;
 
   isGeneratingTemplate.value = true;
 
@@ -256,6 +397,7 @@ const handleSelectTemplate = async (template: any) => {
     if (res.success) {
       programmaticText.value = res.data.message;
       messageText.value = res.data.message;
+      applyTemplateImages(res.data.mediaLinks ?? []);
       showFilterModal.value = false;
     } else {
       console.error('Gagal generate template:', res.message);
@@ -382,6 +524,7 @@ const handleSlashArrow = (e: KeyboardEvent, step: number) => {
 
 const handleSelectSlashTemplate = async (template: any) => {
   if (!template || !props.chat?.id || isGeneratingTemplate.value) return;
+  if (isSending.value) return;
 
   isGeneratingTemplate.value = true;
 
@@ -394,6 +537,7 @@ const handleSelectSlashTemplate = async (template: any) => {
     if (res.success) {
       programmaticText.value = res.data.message;
       messageText.value = res.data.message;
+      applyTemplateImages(res.data.mediaLinks ?? []);
       closeSlashCommand();
     } else {
       console.error('Gagal generate template:', res.message);
@@ -455,6 +599,7 @@ const handleManualSearch = () => {
 
 onUnmounted(() => {
   if (searchTimeout) clearTimeout(searchTimeout);
+  clearAttachments();
 });
 
 // SELECT ORDER
@@ -495,6 +640,8 @@ watch(
 
       previousScrollHeight.value = 0;
       messageText.value = '';
+      clearAttachments();
+      isSending.value = false;
 
       await nextTick();
       scrollToBottom();
@@ -840,6 +987,12 @@ const formatChatDate = (dateString: string) => {
                     class="fz-em-07 neutral-500 text-uppercase">
                     {{ item.kategori }}
                   </div>
+                  <div
+                    v-if="item.mediaLinks?.length"
+                    class="fz-em-07 primary d-flex align-items-center gap-4">
+                    <imageOutline style="width: 14px; height: 14px" />
+                    <span>{{ item.mediaLinks.length }} gambar</span>
+                  </div>
                 </div>
                 <div
                   v-if="slashPagination.isLoading"
@@ -850,47 +1003,74 @@ const formatChatDate = (dateString: string) => {
             </div>
 
             <div
-              v-if="selectedFile"
+              v-if="attachments.length"
               class="p-10 border-bottom-1-solid-neutral d-flex align-items-center gap-10">
-              <div class="position-relative">
-                <img
-                  v-if="previewUrl"
-                  :src="previewUrl"
-                  class="border-radius-4 object-fit-cover border-1-solid-neutral"
-                  style="width: 50px; height: 50px" />
+              <div
+                class="d-flex align-items-center gap-10 overflow-x-auto flex-grow-1 p-8-top">
                 <div
-                  v-else
-                  class="border-radius-4 neutral-200-bg d-flex align-items-center justify-content-center border-1-solid-neutral"
-                  style="width: 50px; height: 50px">
-                  <paperclip
-                    class="neutral-500"
-                    style="width: 24px; height: 24px" />
-                </div>
+                  v-for="item in attachments"
+                  :key="item.id"
+                  class="d-flex align-items-center gap-10 flex-shrink-0">
+                  <div class="position-relative">
+                    <img
+                      v-if="item.previewUrl"
+                      :src="item.previewUrl"
+                      class="border-radius-4 object-cover border-1-solid-neutral"
+                      style="width: 50px; height: 50px" />
+                    <div
+                      v-else
+                      class="border-radius-4 neutral-200-bg d-flex align-items-center justify-content-center border-1-solid-neutral"
+                      style="width: 50px; height: 50px">
+                      <paperclip
+                        class="neutral-500"
+                        style="width: 24px; height: 24px" />
+                    </div>
 
-                <div
-                  @click="removeFile"
-                  class="position-absolute danger-bg white border-radius-50 d-flex align-items-center justify-content-center cursor-pointer shadow-custom"
-                  style="
-                    width: 20px;
-                    height: 20px;
-                    top: -8px;
-                    right: -8px;
-                    font-size: 14px;
-                  ">
-                  &times;
+                    <div
+                      v-if="!isSending"
+                      @click="removeAttachment(item.id)"
+                      class="position-absolute danger-bg white border-radius-50 d-flex align-items-center justify-content-center cursor-pointer shadow-custom"
+                      style="
+                        width: 20px;
+                        height: 20px;
+                        top: -8px;
+                        right: -8px;
+                        font-size: 14px;
+                      ">
+                      &times;
+                    </div>
+                  </div>
+
+                  <div
+                    v-if="item.source === 'local' && !item.isImage"
+                    class="d-flex flex-direction-column overflow-hidden">
+                    <span
+                      class="fz-px-12 fw-bold text-truncate-line w-200"
+                      :title="item.file.name">
+                      {{ item.file.name.replace(/^.*[\\/]/, '') }}
+                    </span>
+                    <span class="fz-px-10 neutral-500">
+                      {{ formatFileSize(item.file.size) }}
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div class="d-flex flex-direction-column overflow-hidden">
-                <span
-                  class="fz-px-12 fw-bold text-truncate-line w-200"
-                  :title="selectedFile.name">
-                  {{ selectedFile.name.replace(/^.*[\\\/]/, '') }}
-                </span>
-                <span class="fz-px-10 neutral-500">
-                  {{ (selectedFile.size / 1024).toFixed(1) }} KB
-                </span>
-              </div>
+              <span
+                v-if="imageCount"
+                class="fz-px-12 neutral-500 flex-shrink-0">
+                {{ imageCount }}/{{ MAX_IMAGES }}
+              </span>
+            </div>
+
+            <div
+              v-if="isSending"
+              class="p-4-y p-10-x fz-px-12 neutral-500 border-bottom-1-solid-neutral">
+              {{
+                imageCount > 1
+                  ? `Mengirim ${imageCount} gambar...`
+                  : 'Mengirim...'
+              }}
             </div>
 
             <div class="d-flex align-items-center h-34 w-p-100">
@@ -898,14 +1078,18 @@ const formatChatDate = (dateString: string) => {
                 type="file"
                 ref="fileInputRef"
                 class="d-none"
+                multiple
+                :disabled="isSending"
                 @change="handleFileSelect"
-                accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx" />
+                :accept="ACCEPT_FILE" />
 
               <div
                 class="border-right-1-solid-neutral w-34 h-p-100 d-flex align-items-center justify-content-center">
                 <paperclip
                   @click="triggerFileInput"
-                  class="cursor-pointer neutral-900" />
+                  :class="isSending ? 'cursor-not-allowed' : 'cursor-pointer'"
+                  :style="isSending ? 'opacity: .5' : ''"
+                  class="neutral-900" />
               </div>
               <div
                 class="border-right-1-solid-neutral w-34 h-p-100 d-flex align-items-center justify-content-center">
@@ -924,7 +1108,7 @@ const formatChatDate = (dateString: string) => {
                   @keydown.up="handleSlashArrow($event, -1)"
                   @keydown.esc="closeSlashCommand"
                   :placeholder="
-                    selectedFile
+                    attachments.length
                       ? 'Tambahkan keterangan (opsional)...'
                       : 'Ketik pesan, atau / untuk quick chat...'
                   "
@@ -933,8 +1117,9 @@ const formatChatDate = (dateString: string) => {
 
                 <sendVariantOutline
                   @click="handleSendClick"
-                  style="right: 12px"
-                  class="cursor-pointer primary position-absolute bottom-6" />
+                  :style="isSending ? 'right: 12px; opacity: .5' : 'right: 12px'"
+                  :class="isSending ? 'cursor-not-allowed' : 'cursor-pointer'"
+                  class="primary position-absolute bottom-6" />
               </div>
             </div>
           </div>
@@ -1003,6 +1188,12 @@ const formatChatDate = (dateString: string) => {
             <div class="fw-bold fz-px-14 mb-2">{{ item.namaTemplate }}</div>
             <div class="fz-px-12 neutral-500 text-uppercase">
               {{ item.kategori }}
+            </div>
+            <div
+              v-if="item.mediaLinks?.length"
+              class="fz-px-12 primary d-flex align-items-center gap-4 m-4-top">
+              <imageOutline style="width: 14px; height: 14px" />
+              <span>{{ item.mediaLinks.length }} gambar</span>
             </div>
           </div>
           <div

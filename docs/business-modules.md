@@ -84,7 +84,7 @@ Manages real-time WhatsApp conversations. Agents can view assigned and unassigne
 | Component | Purpose |
 |---|---|
 | `ChatList` | Left panel: tabbed list of assigned/unassigned conversations with search, role filter, unread filter, and infinite scroll |
-| `ChatDetail` | Right panel: message bubble thread, file attachment input, quick-chat template picker, order selector dropdown, Takeover button |
+| `ChatDetail` | Right panel: message bubble thread, multi-attachment composer (up to 10 images or 1 document, preview strip, n/10 counter, sending lock), quick-chat template picker, order selector dropdown, Takeover button |
 | `Dropdown` | Generic dropdown used in `ChatDetail` to render the linked-order selector |
 | `form/AddOrder` | Pure presentational form used by both `tambah-pesanan` and `edit-pesanan` pages; emits all interactions upward |
 
@@ -312,8 +312,8 @@ Create and configure workspaces. Each workspace has sub-configuration for: assig
 | `ModalFormGudang` | `workspace-management/gudang/components/` | Create/edit warehouse form with province/city/district cascade |
 | `ListWorkspaceDomain` | `workspace-management/domain/components/` | Lists checkout domains with upsert/delete |
 | `ModalFormDomain` | `workspace-management/domain/components/` | Create/edit domain form |
-| `ListWorkspaceTemplateChat` | `workspace-management/template-chat/components/` | Lists chat templates with create/edit/delete |
-| `ModalFormTemplateChat` | `workspace-management/template-chat/components/` | Create/edit template with variable picker, optional media attachment upload, and a `workspaceId` prop (falls back to `route.params.id`). A `FileUpload` input allows attaching an optional media file; the file is uploaded to `POST /master/saktiform-media`, which returns a URL stored as `mediaLink` in the template payload. |
+| `ListWorkspaceTemplateChat` | `workspace-management/template-chat/components/` | Lists chat templates with create/edit/delete, plus a "Gambar" column showing how many images each template carries |
+| `ModalFormTemplateChat` | `workspace-management/template-chat/components/` | Create/edit template with variable picker, up to 10 optional images, and a `workspaceId` prop (falls back to `route.params.id`). A `MultipleFileUpload` input accepts `.jpg .jpeg .png .webp` up to 5 MB each; images are uploaded **on save** (sequentially) to `POST /master/saktiform-media` and submitted as the ordered `mediaLinks` array (plus `mediaLink` = first image, for backward compatibility). A failed upload cancels the save entirely. |
 
 #### Related APIs
 Called through `useWorkspaceStore`, `useGudangStore`, `useDomainStore`, `useTemplateChatStore`, `useLocationStore` (gudang), and `useUserStore`:

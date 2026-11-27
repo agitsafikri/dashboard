@@ -2,6 +2,7 @@
 import squareEditOutline from 'icons/SquareEditOutline.vue';
 import deleteOutline from 'icons/DeleteOutline.vue';
 import plus from 'icons/Plus.vue';
+import imageOutline from 'icons/ImageOutline.vue';
 
 const props = defineProps({
   workspaceId: { type: String, default: '' },
@@ -42,12 +43,21 @@ const templateColumns = [
     class: 'text-align-center',
   },
   {
+    label: 'Gambar',
+    fieldName: 'mediaLinks',
+    isSortable: false,
+    class: 'text-align-center',
+  },
+  {
     label: '',
     fieldName: 'action',
     isSortable: false,
     class: 'text-align-center w-100',
   },
 ];
+
+// auto-import hanya memindai <script>, jadi helper dibungkus di sini
+const mediaCount = (row: any) => toMediaLinks(row).length;
 
 const paginationHandler = (pageable: any, totalPages: number) => {
   request.page = pageable.pageNumber + 1;
@@ -83,7 +93,7 @@ const deleteData = async () => {
 const openModal = (type: string, item: any = {}) => {
   modal.value = type;
   if (type === 'edit' || type === 'delete') {
-    templateChatStore.item = { ...item };
+    templateChatStore.item = { ...initTemplateChat(), ...item };
   } else {
     templateChatStore.item = initTemplateChat();
   }
@@ -120,6 +130,16 @@ onMounted(() => {
       :pagination="request"
       @set-page="setPage"
       @set-show="setShow">
+      <template #mediaLinks="props">
+        <div class="d-flex align-items-center justify-content-center gap-4">
+          <template v-if="mediaCount(props.row)">
+            <imageOutline class="primary" />
+            <span>{{ mediaCount(props.row) }}</span>
+          </template>
+          <span v-else class="neutral-500">-</span>
+        </div>
+      </template>
+
       <template #action="props">
         <div class="d-flex align-items-center justify-content-center gap-8">
           <squareEditOutline

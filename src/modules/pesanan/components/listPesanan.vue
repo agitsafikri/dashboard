@@ -2,6 +2,7 @@
 import cartOff from 'icons/CartOff.vue';
 import eye from 'icons/Eye.vue';
 import filterOutline from 'icons/FilterOutline.vue';
+import menuDown from 'icons/MenuDown.vue';
 import squareEditOutline from 'icons/SquareEditOutline.vue';
 import trayArrowDown from 'icons/TrayArrowDown.vue';
 import moment from 'moment';
@@ -150,24 +151,10 @@ const searchCategory = ref({
   value: 'orderCode',
 });
 const selectedAction = ref<{ name: string; value: string } | null>(null);
-const listStatus = ref([
-  {
-    name: 'Paid',
-    value: 'PAID',
-  },
-  {
-    name: 'Unpaid',
-    value: 'UNPAID',
-  },
-  {
-    name: 'Cancelled',
-    value: 'CANCELLED',
-  },
-]);
 const listJenisPembayaran = ref([
   {
     name: 'Bank Transfer',
-    value: 'BANK_TRANSFER',
+    value: 'Bank Transfer',
   },
   {
     name: 'COD',
@@ -189,6 +176,8 @@ const closeModal = () => {
   modal.value = null;
   loading.value = null;
   selectedItem.value = null;
+  rowActionItem.value = null;
+  rowActionStatus.value = null;
 };
 
 const onSelectAction = (data: { name: string; value: string }) => {
@@ -199,6 +188,37 @@ const selectedItem = ref<any>(null);
 const openModal = (type: string, data?: any) => {
   modal.value = type;
   selectedItem.value = data;
+};
+
+// Tindakan per baris. Posisi menu dihitung fixed dari tombolnya karena
+// kontainer tabel memakai overflow auto yang akan memotong menu absolute.
+const statusDropdown = ref<{
+  row: any;
+  top: number;
+  left: number;
+} | null>(null);
+
+const toggleStatusDropdown = (row: any, event: MouseEvent) => {
+  if (statusDropdown.value?.row?.id === row.id) {
+    statusDropdown.value = null;
+    return;
+  }
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  statusDropdown.value = {
+    row,
+    top: rect.bottom + 4,
+    left: Math.max(8, rect.right - 160),
+  };
+};
+
+const rowActionItem = ref<any>(null);
+const rowActionStatus = ref<{ name: string; value: string } | null>(null);
+
+const openRowStatusModal = (row: any, status: any) => {
+  statusDropdown.value = null;
+  rowActionItem.value = row;
+  rowActionStatus.value = status;
+  modal.value = 'update-status';
 };
 
 const paginationHandler = (pageable: any, totalPages: number) => {
@@ -324,6 +344,26 @@ const updateBulk = async () => {
   }
 };
 
+const updateRowStatus = async () => {
+  try {
+    loading.value = 'update-status';
+    const response = await pesananStore.onUpdateBulk([
+      {
+        id: rowActionItem.value.id,
+        status: rowActionStatus.value!.value,
+      },
+    ]);
+    if (response.success) {
+      getData();
+      closeModal();
+    }
+    loading.value = null;
+  } catch (error) {
+    loading.value = null;
+    errorHelper(error);
+  }
+};
+
 const exportData = async () => {
   try {
     loading.value = 'export';
@@ -428,7 +468,7 @@ onMounted(() => {
           <div class="flex-1">
             <SelectCustom
               label="Status"
-              :list="listStatus"
+              :list="pesananStore.availableStatus"
               field-id="status"
               field-name="status"
               placeholder="Pilih Status"
@@ -569,6 +609,43 @@ onMounted(() => {
           color="primary"
           @click="updateBulk()"
           :loading="loading === 'update-bulk'">
+          <span>Ubah</span>
+        </ButtonCustom>
+      </div>
+    </template>
+  </Modal>
+  <Modal
+    class="update-status-modal"
+    v-if="modal === 'update-status'"
+    :visible="modal === 'update-status'">
+    <template #header="{ class: cls }">
+      <div class="d-flex align-items-center" :class="cls">
+        <squareEditOutline class="m-8-right primary" />
+        <span class="fw-bold">Ubah Status</span>
+      </div>
+    </template>
+    <template #content="{ class: cls }">
+      <div class="text-align-center" :class="cls">
+        <span>
+          Apakah anda yakin ingin mengubah status pesanan
+          <strong>{{ rowActionItem?.orderCode }}</strong> menjadi
+          <strong>{{ rowActionStatus?.name }}</strong>?
+        </span>
+      </div>
+    </template>
+    <template #action="{ class: cls }">
+      <div class="d-flex justify-content-center gap-10" :class="cls">
+        <ButtonCustom
+          type="outline"
+          color="danger"
+          @click="closeModal"
+          :disabled="loading === 'update-status'">
+          <span>Batal</span>
+        </ButtonCustom>
+        <ButtonCustom
+          color="primary"
+          @click="updateRowStatus()"
+          :loading="loading === 'update-status'">
           <span>Ubah</span>
         </ButtonCustom>
       </div>
@@ -717,13 +794,62 @@ onMounted(() => {
         <squareEditOutline
           class="cursor-pointer primary"
           @click="openModal('edit', props.row)" />
+        <menuDown
+          class="cursor-pointer neutral-900"
+          title="Ubah Status"
+          @click="toggleStatusDropdown(props.row, $event)" />
       </div>
     </template>
   </Table>
+
+  <template v-if="statusDropdown">
+    <div
+      class="row-status-backdrop position-fixed"
+      @click="statusDropdown = null" />
+    <div
+      class="row-status-dropdown position-fixed white-bg border-1-solid-neutral border-radius-4"
+      :style="{
+        top: statusDropdown.top + 'px',
+        left: statusDropdown.left + 'px',
+      }">
+      <div
+        class="p-8-x p-5-y fz-em-07 neutral-900 border-bottom-1-solid-neutral">
+        Ubah Status
+      </div>
+      <div
+        v-for="status in pesananStore.availableStatus"
+        :key="status.value"
+        class="row-status-item p-8-x p-5-y fz-px-12 cursor-pointer"
+        @click="openRowStatusModal(statusDropdown.row, status)">
+        {{ status.name }}
+      </div>
+      <div
+        v-if="pesananStore.availableStatus.length === 0"
+        class="p-8-x p-5-y fz-px-12 neutral-900">
+        Status tidak tersedia
+      </div>
+    </div>
+  </template>
 </template>
 
 <style scoped>
 .order-code-link:hover {
   text-decoration: underline;
+}
+
+.row-status-backdrop {
+  inset: 0;
+  z-index: 30;
+}
+
+.row-status-dropdown {
+  z-index: 31;
+  min-width: 160px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.row-status-item:hover {
+  background-color: #e1f1fa;
 }
 </style>

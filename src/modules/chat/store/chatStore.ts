@@ -2,6 +2,8 @@ import { defineStore } from 'pinia';
 import { getData, errorHelper, postData } from '~/apiConfig/method';
 import { useAuthStore } from '~/modules/auth/stores/authStore';
 import { useAlertStore } from '~/stores/alertStore';
+import type { SendMessagePayload } from '~/modules/chat/types';
+import { UPLOAD_CONCURRENCY } from '~/modules/chat/utils/attachment';
 
 const prefix = 'conversation';
 
@@ -67,6 +69,7 @@ export interface ChatQueryParams {
   endDate?: string;
   statusOrder?: string;
   statusPesan?: string;
+  jenisPembayaran?: string;
   keyword?: string;
   labelId?: number[];
 }
@@ -256,22 +259,14 @@ export const useChatStore = defineStore('chatStore', {
       }
     },
 
-    async sendMessage(payload: {
-      conversationId: string;
-      messageType: string;
-      mediaLink: string | null;
-      message: string;
-      repliedMessageId?: string | null;
-    }) {
+    async sendMessage(payload: SendMessagePayload) {
       try {
         const response = await postData('api_url', `/send-message`, payload);
 
+        // { success, message, data: SendMessageResult | null }
         return response.data;
       } catch (err: any) {
-        useAlertStore().setAlert(
-          err.response?.data?.message || 'Jaringan Bermasalah',
-          'danger'
-        );
+        // toast ditangani pemanggil agar tidak dobel dengan pesan halaman
         return errorHelper(err);
       }
     },
@@ -546,12 +541,32 @@ export const useChatStore = defineStore('chatStore', {
         );
         return response.data;
       } catch (err: any) {
-        useAlertStore().setAlert(
-          err.response?.data?.message || 'Jaringan Bermasalah',
-          'danger'
-        );
+        // toast ditangani pemanggil (upload banyak file = banyak error)
         return errorHelper(err);
       }
+    },
+
+    /**
+     * Upload beberapa file dengan konkurensi terbatas.
+     * Urutan `urls` sama dengan urutan `files`; yang gagal bernilai null.
+     */
+    async uploadChatFiles(files: File[], concurrency = UPLOAD_CONCURRENCY) {
+      const urls: (string | null)[] = new Array(files.length).fill(null);
+      let cursor = 0;
+
+      const worker = async () => {
+        while (cursor < files.length) {
+          const index = cursor++;
+          const res = await this.uploadChatFile(files[index]);
+          urls[index] = res?.success && res.data ? (res.data as string) : null;
+        }
+      };
+
+      await Promise.all(
+        Array.from({ length: Math.min(concurrency, files.length) }, worker)
+      );
+
+      return { urls, failedCount: urls.filter((u) => u === null).length };
     },
   },
 });

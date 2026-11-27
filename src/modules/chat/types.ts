@@ -56,3 +56,63 @@ export interface IConversationOrder {
   variation: string;
   isSelected?: boolean;
 }
+
+export type ChatMessageType = 'TEXT' | 'IMAGE' | 'AUDIO' | 'VIDEO' | 'DOCUMENT';
+
+export interface SendMessagePayload {
+  conversationId: string;
+  messageType: ChatMessageType;
+  /** backend menerima list URL (1-10 untuk IMAGE, tepat 1 untuk media lain) */
+  mediaLink: string[] | null;
+  message: string;
+  repliedMessageId?: string | null;
+}
+
+/** `data` dari POST /send-message */
+export interface SendMessageResult {
+  total: number;
+  sent: number;
+  failed: number;
+  chatIds: string[];
+}
+
+interface AttachmentBase {
+  id: string;
+  isImage: boolean;
+  previewUrl: string | null;
+}
+
+/** Dipilih dari perangkat → diunggah saat kirim. */
+export interface LocalAttachment extends AttachmentBase {
+  source: 'local';
+  file: File;
+  /** object URL, hanya untuk gambar */
+  previewUrl: string | null;
+}
+
+/** Dari template quick chat → URL sudah publik, tidak diunggah ulang. */
+export interface TemplateAttachment extends AttachmentBase {
+  source: 'template';
+  url: string;
+  isImage: true;
+  previewUrl: string;
+}
+
+/** Item lampiran di composer */
+export type ChatAttachment = LocalAttachment | TemplateAttachment;
+
+export interface SendDoneResult {
+  ok: boolean;
+  /** id lampiran yang belum terkirim (gagal sebagian) — id, bukan File/URL, karena URL template bisa duplikat */
+  remainingIds?: string[];
+  /** false → teks tetap dikosongkan walau ok=false (caption sudah terkirim) */
+  keepText?: boolean;
+}
+
+/** data dari POST /conversation/quick-chat */
+export interface QuickChatResult {
+  message: string;
+  mediaLinks?: string[];
+}
+
+export type SendDoneCallback = (result: SendDoneResult) => void;

@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import plus from 'icons/Plus.vue';
 import squareEditOutline from 'icons/SquareEditOutline.vue';
+import type { TemplateMediaItem } from '../types';
+import {
+  TEMPLATE_ACCEPT,
+  TEMPLATE_MAX_FILE_BYTES,
+  TEMPLATE_MAX_IMAGES,
+  TEMPLATE_MIME,
+} from '../types';
 
 const props = defineProps({
   visible: {
@@ -21,27 +28,59 @@ const emit = defineEmits(['close', 'submited']);
 const templateChatStore = useTemplateChatStore();
 const alertStore = useAlertStore();
 const loading = ref<string | null>(null);
-const mediaFile = ref<any>(null);
 const route = useRoute();
 const idWorkspace = props.workspaceId || (route.params.id as string);
+
+/** MultipleFileUpload menyisakan slot kosong `{}` saat tombol + ditekan */
+const filledMedia = computed(() =>
+  (templateChatStore.item.fileMedia ?? []).filter((m: any) => m && m.url)
+);
 
 const closeModal = () => {
   emit('close');
   templateChatStore.resetInfo();
-  mediaFile.value = null;
 };
 
 const getDetailData = async () => {
   await templateChatStore.onDetail(templateChatStore.item.id!);
-  if (templateChatStore.item.mediaLink) {
-    mediaFile.value = {
-      url: templateChatStore.item.mediaLink,
-      name: 'media',
-      size: 0,
-      type: 'image/jpeg',
-      file: null,
-    };
+};
+
+/** Komponen hanya memvalidasi ukuran, tipe file dicek di sini. */
+const onMediaChange = (list: TemplateMediaItem[]) => {
+  const valid = list.filter(
+    (m: any) => !m?.file || TEMPLATE_MIME.includes(m.file.type)
+  );
+
+  if (valid.length !== list.length) {
+    alertStore.setAlert('Format gambar harus JPG, PNG, atau WEBP', 'danger');
   }
+
+  templateChatStore.item.fileMedia = valid;
+};
+
+/**
+ * Gambar lama (tanpa `file`) dipakai apa adanya, gambar baru diunggah berurutan.
+ * Satu gagal → batalkan simpan (null) agar template tidak berubah sebagian.
+ */
+const resolveMediaLinks = async (): Promise<string[] | null> => {
+  const urls: string[] = [];
+
+  for (const item of filledMedia.value as TemplateMediaItem[]) {
+    if (!item.file) {
+      urls.push(item.url);
+      continue;
+    }
+
+    const res = await templateChatStore.onUploadMedia(item.file);
+    if (!res?.success || !res.data) return null;
+
+    // tandai sudah terunggah supaya retry tidak mengunggah ulang
+    item.url = res.data as string;
+    item.file = null;
+    urls.push(res.data as string);
+  }
+
+  return urls;
 };
 
 const validateData = () => {
@@ -80,24 +119,25 @@ const submitData = async () => {
     return;
   }
 
-  let mediaLink: string | null = null;
-  if (mediaFile.value) {
-    if (!mediaFile.value.file) {
-      mediaLink = mediaFile.value.url;
-    } else {
-      const uploadResponse = await templateChatStore.onUploadMedia(mediaFile.value.file);
-      if (!uploadResponse.success) {
-        loading.value = null;
-        return;
-      }
-      mediaLink = uploadResponse.data;
-    }
+  const mediaLinks = await resolveMediaLinks();
+  if (mediaLinks === null) {
+    alertStore.setAlert(
+      'Gagal mengunggah gambar. Template belum disimpan, silahkan coba lagi.',
+      'danger'
+    );
+    loading.value = null;
+    return;
   }
 
+  // payload eksplisit: fileMedia & kategori tidak boleh ikut terkirim
   const payload = {
-    ...templateChatStore.item,
+    id: templateChatStore.item.id,
     idWorkspace: idWorkspace,
-    mediaLink: mediaLink,
+    namaTemplate: templateChatStore.item.namaTemplate,
+    content: templateChatStore.item.content,
+    mediaLinks: mediaLinks,
+    // backend lama hanya membaca mediaLink
+    mediaLink: mediaLinks[0] ?? null,
   };
 
   const response = await templateChatStore.onStore(payload);
@@ -149,17 +189,24 @@ onMounted(() => {
           :message-type="templateChatStore.info.content.type"
           :message="templateChatStore.info.content.message"
           placeholder="Tulis pesan..." />
-        <FileUpload
+        <MultipleFileUpload
           class="m-8-top"
-          label="Media"
+          label="Gambar Template"
           field-id="media-upload"
-          :file="mediaFile || {}"
-          :width="240"
-          :height="140"
-          :size="5242880"
-          accepted-files=".jpg, .jpeg, .png, .gif, .mp4"
-          @on-upload="mediaFile = $event"
-          @on-reset="mediaFile = null" />
+          :files="templateChatStore.item.fileMedia"
+          :width="100"
+          :height="100"
+          :size="TEMPLATE_MAX_FILE_BYTES"
+          :max-files="TEMPLATE_MAX_IMAGES"
+          :accepted-files="TEMPLATE_ACCEPT"
+          :disabled="loading === 'submit-data'"
+          :message-type="templateChatStore.info.fileMedia.type"
+          :message="templateChatStore.info.fileMedia.message"
+          @on-upload="onMediaChange" />
+        <p class="fz-px-12 neutral-500">
+          {{ filledMedia.length }}/{{ TEMPLATE_MAX_IMAGES }} gambar · dikirim ke
+          customer sesuai urutan yang tampil
+        </p>
         <p class="fw-bold m-8-top">Variabel yang tersedia</p>
         <div
           class="chat-variable-group d-flex flex-wrap-wrap gap-8 m-8-top justify-content-start">

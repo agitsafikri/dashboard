@@ -37,6 +37,10 @@ const customFields = computed(() => {
   return [...cf].sort((a: any, b: any) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 });
 
+const paymentLabel = computed(() =>
+  formatPaymentMethod(detail.value?.metodePembayaran)
+);
+
 const fetchDetail = async () => {
   if (!props.data?.id) return;
   loading.value = true;
@@ -112,6 +116,10 @@ onMounted(() => {
                 <ChipCustom
                   :type="getStatusType(detail.status)"
                   :text="detail.status || 'UNKNOWN'" />
+              </div>
+              <div class="m-8-bottom">
+                <span class="fw-bold">Metode Pembayaran: </span>
+                {{ paymentLabel }}
               </div>
               <div>
                 <span class="fw-bold">Tanggal Order: </span>

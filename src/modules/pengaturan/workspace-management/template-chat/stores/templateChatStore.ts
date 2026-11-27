@@ -1,3 +1,5 @@
+import type { TemplateMediaItem } from '../types';
+
 const prefix = 'template';
 const alertStore = useAlertStore();
 export const initTemplateChat = () => ({
@@ -6,11 +8,22 @@ export const initTemplateChat = () => ({
   namaTemplate: '',
   content: '',
   mediaLink: null as string | null,
+  mediaLinks: [] as string[],
+  // state form saja, tidak ikut dikirim ke backend
+  fileMedia: [] as TemplateMediaItem[],
 });
 export const initInfoTemplateChat = () => ({
   namaTemplate: { type: 'info', message: '' },
   content: { type: 'info', message: '' },
+  fileMedia: { type: 'info', message: '' },
 });
+
+/** Response lama (tanpa mediaLinks) tetap didukung. */
+export const toMediaLinks = (data: {
+  mediaLinks?: string[] | null;
+  mediaLink?: string | null;
+}): string[] =>
+  data?.mediaLinks?.length ? data.mediaLinks : data?.mediaLink ? [data.mediaLink] : [];
 
 export const useTemplateChatStore = defineStore('templateChatStore', {
   state: () => {
@@ -39,8 +52,16 @@ export const useTemplateChatStore = defineStore('templateChatStore', {
     async onDetail(id: string): Promise<any> {
       try {
         const response: any = await getData('api_url', `${prefix}/${id}`);
-        this.item = response.data.data;
-        alertStore.setAlert(response.data.message, 'success');
+        const data = response.data.data;
+        this.item = {
+          ...initTemplateChat(),
+          ...data,
+          fileMedia: toMediaLinks(data).map((url) => ({
+            url,
+            file: null,
+            type: 'image/*',
+          })),
+        };
         return response.data;
       } catch (err: any) {
         alertStore.setAlert(err.response?.data?.message || 'Jaringan Bermasalah', 'danger');
@@ -73,8 +94,14 @@ export const useTemplateChatStore = defineStore('templateChatStore', {
       try {
         const formData = new FormData();
         formData.append('file', file);
-        const response: any = await uploadData('api_url', 'master/upload-file', formData);
-        alertStore.setAlert(response.data.message, 'success');
+        // gambar template disimpan di product bucket (sama dengan gambar produk);
+        // backend menyalinnya ke bucket chat saat pesan dikirim
+        const response: any = await uploadData(
+          'api_url',
+          'master/saktiform-media',
+          formData
+        );
+        // tanpa toast sukses: satu simpan bisa mengunggah sampai 10 gambar
         return response.data;
       } catch (err: any) {
         alertStore.setAlert(err.response?.data?.message || 'Jaringan Bermasalah', 'danger');

@@ -5,12 +5,21 @@ import { useChatStore } from '~/modules/chat/store/chatStore';
 import { useLabelStore } from '~/modules/chat/store/labelStore';
 import { useAuthStore } from '~/modules/auth/stores/authStore';
 import { ChatItem, RoleOption } from '~/modules/chat/types';
+import type {
+  ChatAttachment,
+  LocalAttachment,
+  SendDoneCallback,
+  SendMessageResult,
+} from '~/modules/chat/types';
+import { resolveMessageType } from '~/modules/chat/utils/attachment';
+import { useAlertStore } from '~/stores/alertStore';
 import { useWebSocket } from '~/modules/chat/utils/useWebSocket';
 
 //  STATE MANAGEMENT
 const chatStore = useChatStore();
 const authStore = useAuthStore();
 const labelStore = useLabelStore();
+const alertStore = useAlertStore();
 const { unassignedChats, assignedChats } = storeToRefs(chatStore);
 const { connectGlobal, subscribeToChat, disconnect } = useWebSocket();
 
@@ -30,6 +39,7 @@ let currentChatSubscription: any = null;
 const advancedFilters = ref({
   statusOrder: undefined,
   statusPesan: undefined,
+  jenisPembayaran: undefined,
   startDate: undefined,
   endDate: undefined,
 });
@@ -94,6 +104,7 @@ const getFilters = () => {
     keyword: listSearchKeyword.value || undefined,
     statusOrder: advancedFilters.value.statusOrder || undefined,
     statusPesan: advancedFilters.value.statusPesan || undefined,
+    jenisPembayaran: advancedFilters.value.jenisPembayaran || undefined,
     startDate: advancedFilters.value.startDate || undefined,
     endDate: advancedFilters.value.endDate || undefined,
     isUnread: filterIsUnread.value,
@@ -205,6 +216,7 @@ const handleApplyFilter = async (filters: any) => {
   advancedFilters.value = {
     statusPesan: filters.statusPesan,
     statusOrder: filters.statusOrder,
+    jenisPembayaran: filters.jenisPembayaran,
     startDate: filters.startDate,
     endDate: filters.endDate,
   };
@@ -495,49 +507,90 @@ const handleLoadMoreMessages = async () => {
   }
 };
 
-const handleSendMessage = async (text: string, file: File | null = null) => {
-  if (!selectedChat.value) return;
+const handleSendMessage = async (
+  text: string,
+  items: ChatAttachment[] = [],
+  done: SendDoneCallback = () => {}
+) => {
+  if (!selectedChat.value) return done({ ok: false });
+
   const conversationId = String(selectedChat.value.id);
+  const caption = text.trim();
 
-  if (file) {
-    const uploadRes = await chatStore.uploadChatFile(file);
+  try {
+    // teks saja
+    if (items.length === 0) {
+      if (!caption) return done({ ok: true });
 
-    if (uploadRes.success && uploadRes.data) {
-      const mediaLink = uploadRes.data;
-
-      let messageType = 'DOCUMENT';
-      if (file.type.startsWith('image/')) {
-        messageType = 'IMAGE';
-      } else if (file.type.startsWith('video/')) {
-        messageType = 'VIDEO';
-      } else if (file.type.startsWith('audio/')) {
-        messageType = 'AUDIO';
-      }
-
-      await chatStore.sendMessage({
-        conversationId: conversationId,
-        messageType: messageType,
-        mediaLink: mediaLink,
-        message: '',
+      const res = await chatStore.sendMessage({
+        conversationId,
+        messageType: 'TEXT',
+        mediaLink: null,
+        message: caption,
         repliedMessageId: null,
       });
-    } else {
-      console.error('Gagal mengunggah file:', uploadRes.message);
-      alert(
-        'Gagal mengunggah file. Pesan teks dibatalkan agar tidak membingungkan.'
-      );
-      return;
-    }
-  }
 
-  if (text && text.trim() !== '') {
-    await chatStore.sendMessage({
-      conversationId: conversationId,
-      messageType: 'TEXT',
-      mediaLink: null,
-      message: text.trim(),
-      repliedMessageId: '',
+      if (!res.success) {
+        alertStore.setAlert(res.message || 'Jaringan Bermasalah', 'danger');
+      }
+      return done({ ok: !!res.success });
+    }
+
+    // hanya lampiran lokal yang diunggah; gambar template sudah berupa URL publik
+    const locals = items.filter(
+      (a): a is LocalAttachment => a.source === 'local'
+    );
+    const uploadedById = new Map<string, string>();
+
+    if (locals.length > 0) {
+      const { urls, failedCount } = await chatStore.uploadChatFiles(
+        locals.map((a) => a.file)
+      );
+      if (failedCount > 0) {
+        alertStore.setAlert(
+          `${failedCount} file gagal diunggah. Silahkan coba lagi.`,
+          'danger'
+        );
+        return done({ ok: false });
+      }
+      locals.forEach((a, i) => uploadedById.set(a.id, urls[i] as string));
+    }
+
+    // urutan mengikuti urutan di composer
+    const mediaLink = items.map((a) =>
+      a.source === 'template' ? a.url : (uploadedById.get(a.id) as string)
+    );
+    const first = items[0];
+
+    // satu request untuk semua media, teks jadi caption gambar pertama
+    const res = await chatStore.sendMessage({
+      conversationId,
+      messageType:
+        first.source === 'template' ? 'IMAGE' : resolveMessageType(first.file),
+      mediaLink,
+      message: caption,
+      repliedMessageId: null,
     });
+
+    if (res.success) return done({ ok: true });
+
+    alertStore.setAlert(res.message || 'Jaringan Bermasalah', 'danger');
+
+    // gagal sebagian: sisakan lampiran yang belum terkirim di composer
+    const sent = (res.data as SendMessageResult | undefined)?.sent ?? 0;
+    if (sent > 0) {
+      return done({
+        ok: false,
+        remainingIds: items.slice(sent).map((a) => a.id),
+        keepText: false,
+      });
+    }
+
+    return done({ ok: false });
+  } catch (error) {
+    console.error('Gagal mengirim pesan:', error);
+    alertStore.setAlert('Jaringan Bermasalah', 'danger');
+    return done({ ok: false });
   }
 };
 

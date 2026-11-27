@@ -190,8 +190,8 @@ Nested:
 
 | Method | Path | Auth | Params / Body | Response `data` |
 |---|---|---|---|---|
-| GET | `/order` | Auth | `workspaceId:Long`, `page`, `limit`, `idProvinsi?`, `idKota?`, `idKecamatan?`, `status?:OrderStatus`, `jenisPembayaran?:JenisPembayaran`, `statusEkspor?:Boolean`, `tanggalAwalPaid?`, `tanggalAkhirPaid?`, `tanggalAwalOrder?`, `tanggalAkhirOrder?`, `search?` | Page of order list |
-| GET | `/order/export` | Auth | same filters as `/order` (no paging) | **binary `.xlsx`** (not envelope) |
+| GET | `/order` | Auth | `workspaceId:Long`, `page`, `limit`, `idProvinsi?`, `idKota?`, `idKecamatan?`, `status?:OrderStatus`, `jenisPembayaran?:JenisPembayaran`, `statusEkspor?:Boolean`, `tanggalAwalPaid?`, `tanggalAkhirPaid?`, `tanggalAwalOrder?`, `tanggalAkhirOrder?`, `search?`, `isDouble?:Boolean` | Page of order list |
+| GET | `/order/export` | Auth | same filters as `/order`, including `isDouble?` (no paging) | **binary `.xlsx`** (not envelope) |
 | GET | `/order/abandoned` | Auth | `workspaceId:Long`, `page`, `limit`, `namaKonsumen?`, `nomorWhatsapp?` | Page of abandoned orders |
 | GET | `/order/abandoned/{idAbandonedOrder}` | Auth | path `idAbandonedOrder:UUID` | abandoned order detail |
 | POST | `/order/create` | **Public** | Body `CreateOrderDto {idProduk:UUID, idAtributProduk:UUID, namaLengkap, nomorWhatsapp, alamat, idProvinsi, idKota, idKecamatan, metodePembayaran, source}` | created order |
@@ -203,6 +203,16 @@ Nested:
 | POST | `/order/abandoned/delete` | Auth | Body `List<DeleteAbandonedOrder {id:UUID}>` | `null` |
 
 > **Order code format:** new orders get a 9-char code `YYMMXXXXX` (2-digit year + 2-digit month + 5-digit per-month sequence), e.g. `260600001`. Generated server-side; treat as opaque.
+
+> **Duplicate order filter (`isDouble`):** available on `GET /order` and `GET /order/export`.
+> - `isDouble=true` returns **only** orders whose `nomorWhatsapp` appears on **2 or more** orders **within the same workspace**. Every member of a duplicate group is returned, not just the later ones.
+> - **Omitting it, or sending `false`, behaves identically** — no duplicate filtering. Only `true` activates the filter, so a checkbox that sends `false` when unchecked is safe.
+> - Duplicates are computed across **all** orders in the workspace, independent of the other filters in the same request. Combining `isDouble=true&status=PAID` therefore returns a `PAID` order whose duplicate counterpart is `UNPAID` — the counterpart itself is hidden by the `status` filter, but it still makes the order count as double.
+> - All statuses count toward a duplicate group, including `CANCELLED`. There is no time window — two orders sharing a number qualify however far apart they were created. The grouping key is the phone number alone, so different products from the same number still count as double.
+> - Orders with a null or blank `nomorWhatsapp` are never treated as duplicates and never appear in the filtered result.
+> - When the filter is active, results are ordered by `nomorWhatsapp`, then `created_at DESC`, so duplicates of the same number sit adjacent instead of splitting across pages. Without the filter, the usual `created_at DESC` ordering applies.
+> - `totalElements` reflects the filtered set, so pagination stays correct.
+> - **Known limitation:** matching is exact-string. Legacy rows stored in a different format (`08…` instead of `62…`) will not group with their normalized counterparts. Orders created or updated through the API are normalized on write and are unaffected.
 
 ### 6.7 Location — `/location` (Public reads)
 
@@ -243,12 +253,12 @@ Nested:
 | Method | Path | Auth | Params / Body | Response `data` |
 |---|---|---|---|---|
 | GET | `/template/variable` | Auth | — | list of template variables (e.g. `{nama_customer}`) |
-| GET | `/template` | Auth | `workspaceId:Long`, `page`, `limit` | Page of `ChatTemplateListDto {id, namaTemplate, kategori, mediaLink}` |
-| GET | `/template/{id}` | Auth | path `id:UUID` | `DetailTemplate {id, namaTemplate, content, mediaLink}` |
-| POST | `/template` | Auth | Body `AddChatTemplateDto {id?:UUID, idWorkspace:Long, namaTemplate, content, mediaLink?}` | `null` |
+| GET | `/template` | Auth | `workspaceId:Long`, `page`, `limit` | Page of `ChatTemplateListDto {id, namaTemplate, kategori, mediaLink, mediaLinks[]}` |
+| GET | `/template/{id}` | Auth | path `id:UUID` | `DetailTemplate {id, namaTemplate, content, mediaLink, mediaLinks[]}` |
+| POST | `/template` | Auth | Body `AddChatTemplateDto {id?:UUID, idWorkspace:Long, namaTemplate, content, mediaLinks?:string[], mediaLink?}` | `null` |
 | GET | `/template/delete` | Auth | `id:UUID` | `null` |
 
-> `POST /template` upserts (include `id` to update). `mediaLink` is submitted as a full public URL and returned as a public URL on reads; a null `mediaLink` on update clears it.
+> `POST /template` upserts (include `id` to update). Media are submitted as full public URLs (product bucket) and returned as public URLs on reads. `mediaLinks` (ordered, max 10, env `CHAT_TEMPLATE_MAX_IMAGES`) takes priority; legacy `mediaLink` is used only when `mediaLinks` is absent. Updates replace the whole list; an empty/absent list clears all images. Reads return `mediaLinks` (always an array) plus `mediaLink` = first image (or null) for backward compatibility. See `docs/prd/chat-template-multiple-image.md`.
 
 ### 6.11 Chat / Conversation — (root paths)
 
@@ -256,18 +266,22 @@ Nested:
 
 | Method | Path | Auth | Params / Body | Response `data` |
 |---|---|---|---|---|
-| GET | `/conversation/assigned` | Auth | `workspaceId:Long`, `page`, `limit`, `isUnread?`, `agent?`, `startDate?`, `endDate?` (`yyyy-MM-dd HH:mm`), `statusOrder?`, `keyword?`, `statusPesan?` | Page of assigned conversations |
-| GET | `/conversation/unassigned` | Auth | same as assigned | Page of unassigned conversations |
-| GET | `/conversation/detail` | Auth | `conversationId:UUID` | conversation detail |
+| GET | `/conversation/assigned` | Auth | `workspaceId:Long`, `page`, `limit`, `isUnread?`, `agent?`, `startDate?`, `endDate?` (`yyyy-MM-dd HH:mm`), `statusOrder?`, `keyword?`, `statusPesan?`, `labelId?:[Long]` (repeatable) | Page of assigned conversations (each item includes `labels`) |
+| GET | `/conversation/unassigned` | Auth | same as assigned | Page of unassigned conversations (each item includes `labels`) |
+| GET | `/conversation/detail` | Auth | `conversationId:UUID` | conversation detail (includes `labels`) |
 | GET | `/conversation/order` | Auth | `conversationId:UUID` | order linked to conversation |
 | GET | `/conversation/message` | Auth | `conversationId:UUID`, `page`, `limit`, `keyword?` | Page of messages |
-| POST | `/send-message` | Auth | Body `SendMessageDto {conversationId:UUID, messageType:ChatType, mediaLink?, message?, repliedMessageId?:UUID}` | `null` |
+| POST | `/send-message` | Auth | Body `SendMessageDto {conversationId:UUID, messageType:ChatType, mediaLink?:String\|[String], message?, repliedMessageId?:UUID}` | `SendMessageResult {total, sent, failed, chatIds:[UUID]}` |
 | GET | `/conversation/takeover` | Auth | `conversationId:UUID` | `null` |
 | POST | `/conversation/select-order` | Auth | Body `ConversationSelectOrder {conversationId:UUID, orderId:UUID}` | `null` |
-| POST | `/conversation/quick-chat` | Auth | Body `QuickChatRequest {conversationId:UUID, templateId:UUID}` | quick chat response |
+| POST | `/conversation/quick-chat` | Auth | Body `QuickChatRequest {conversationId:UUID, templateId:UUID}` | `QuickChatResponse {message, mediaLinks[]}` — `mediaLinks` are the template images (public URLs), sendable as-is via `/send-message` (product-bucket images are copied to the chat bucket) |
 | POST | `/conversation/add-order` | Auth | Body `ChatAddOrderRequest {idProduk:UUID, idAtributProduk:UUID, namaLengkap, nomorWhatsapp, alamat, idProvinsi, idKota, idKecamatan, metodePembayaran, status:OrderStatus, notes?, diskon?:Long, source?}` | `null` |
 | GET | `/agent` | Auth | `workspaceId:Long` | list of agents |
 | GET | `/chat/status` | Auth | — | list of `ChatStatus` values |
+
+> **Multiple images (`/send-message`):** `mediaLink` accepts a single string (legacy) or an array. `IMAGE` takes 1–10 URLs (configurable via `chat.multi-image.max`), sent sequentially as separate WhatsApp messages / `Chat` rows; the caption (`message`) goes on the first image only. `VIDEO` / `DOCUMENT` / `AUDIO` accept exactly 1 URL. All URLs are validated before anything is sent (invalid → 400). If a send fails mid-batch, sending stops, already-sent images stay saved, and the endpoint returns **200 with `success=false`** and `data.sent < data.total`. See [PRD](./prd/chat-multiple-image.md) / [TDD](./tdd/chat-multiple-image.md).
+
+> **Conversation labels:** each item in `/conversation/assigned` and `/conversation/unassigned`, and the `/conversation/detail` payload, carry a `labels` array — `[{ "id":Long, "name":String, "colorHex":"#rrggbb" }]` (empty `[]` when none). Filter the list by passing `labelId` (repeatable, e.g. `?labelId=1&labelId=2`); multiple values use **OR** semantics (a conversation matches if it has **any** of them). Omitting `labelId` leaves list behavior unchanged. Manage and assign labels via §6.13.
 
 ### 6.12 WhatsApp — `/whatsapp`
 
@@ -280,6 +294,35 @@ Nested:
 | GET | `/whatsapp/available` | Auth | — | list of available instances |
 | POST | `/whatsapp/delete` | Auth | Body `DeleteWhatsappPayload {id:UUID}` | `null` |
 
+### 6.13 Conversation Label — `/chat/label` & `/chat/conversation/{id}/label`
+
+Master labels (reusable text + hex color) scoped per workspace, plus many-to-many assignment to conversations. All endpoints require **Auth**; any role (OWNER/CUSTOMER_SERVICE/ADMIN) may manage and assign labels. Tenant isolation is enforced by `workspaceId`.
+
+**Master label — `/chat/label`**
+
+| Method | Path | Auth | Params / Body | Response `data` |
+|---|---|---|---|---|
+| POST | `/chat/label` | Auth | `workspaceId:Long`; Body `LabelRequest {name:String, colorHex:String}` | `LabelDto {id, name, colorHex}` |
+| GET | `/chat/label` | Auth | `workspaceId:Long` | List of `LabelDto {id, name, colorHex}` (sorted by name) |
+| PUT | `/chat/label/{labelId}` | Auth | path `labelId:Long`; `workspaceId:Long`; Body `LabelRequest {name, colorHex}` | updated `LabelDto` |
+| DELETE | `/chat/label/{labelId}` | Auth | path `labelId:Long`; `workspaceId:Long` | `"deleted"` — cascades: removes the label from every conversation |
+
+**Assignment — `/chat/conversation/{conversationId}/label`**
+
+| Method | Path | Auth | Params / Body | Response `data` |
+|---|---|---|---|---|
+| POST | `/chat/conversation/{conversationId}/label` | Auth | path `conversationId:UUID`; `workspaceId:Long`; Body `AssignLabelRequest {labelIds:[Long]}` | List of `LabelDto` now on the conversation |
+| GET | `/chat/conversation/{conversationId}/label` | Auth | path `conversationId:UUID`; `workspaceId:Long` | List of `LabelDto` on the conversation |
+| DELETE | `/chat/conversation/{conversationId}/label/{labelId}` | Auth | path `conversationId:UUID`, `labelId:Long`; `workspaceId:Long` | `"unassigned"` |
+
+**Rules & validation:**
+- **`name`** — required, non-blank; **unique per workspace, case-insensitive**. Duplicates are rejected (HTTP 400, `success:false`).
+- **`colorHex`** — required; must be `#RRGGBB` (6 hex digits). The leading `#` is optional on input; `#RGB` and `#RRGGBBAA` are rejected. Stored/returned **normalized to lowercase `#rrggbb`** (e.g. `22C55E` → `#22c55e`).
+- **Assign is all-or-nothing** — if any `labelId` is unknown or belongs to another workspace, the whole request is rejected (HTTP 400) and nothing is assigned.
+- **Assign is idempotent** — re-assigning an already-attached label is a no-op (no duplicate).
+- **Unassign is idempotent** — removing a label that isn't attached returns success (no-op), not an error.
+- **Tenant isolation** — assigning to a conversation outside `workspaceId` is rejected; labels of other workspaces are never visible.
+
 ---
 
 ## 7. Frontend integration notes
@@ -291,3 +334,4 @@ Nested:
 - **Province/city/district dropdowns** auto-exclude blocked provinces and their children — no client-side filtering needed.
 - **Media fields** (product images, template `mediaLink`) are exchanged as full public URLs in both directions.
 - **Order export** (`GET /order/export`) is a file download — handle as a blob, not JSON.
+- **Conversation labels** (§6.13) are workspace-scoped masters; render the `labels` array on conversation list/detail using each label's `colorHex`, and drive the label filter with repeatable `labelId` query params.

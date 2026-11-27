@@ -304,15 +304,30 @@ Browser loads app
   │     │     ├── Scroll up → handleLoadMoreMessages() → fetches previous page
   │     │     ├── Search → handleSearchMessage(keyword) → refetches with keyword
   │     │     ├── Reply — sets repliedMessageId before send
-  │     │     ├── File attachment
-  │     │     │     └── chatStore.uploadChatFile(file) → gets mediaLink
-  │     │     ├── Send message → chatStore.sendMessage({ conversationId,
-  │     │     │     messageType, message, mediaLink, repliedMessageId })
-  │     │     │     └── new message arrives via WebSocket, not response
-  │     │     ├── Quick-chat button → template picker modal
+  │     │     ├── File attachment (multi — up to 10 images, or 1 document)
+  │     │     │     ├── picking files appends to the list (never replaces)
+  │     │     │     ├── client validation: accepted type, ≤ 10 MB, no doc+image mix
+  │     │     │     └── preview strip with per-item remove + n/10 counter
+  │     │     ├── Send message → chatStore.uploadChatFiles(files) (3 parallel)
+  │     │     │     ├── any upload failed → nothing is sent, composer kept intact
+  │     │     │     └── all uploaded → chatStore.sendMessage({ conversationId,
+  │     │     │           messageType, message, mediaLink: [url...], repliedMessageId })
+  │     │     │           ├── composer is locked (sending) until the page calls done()
+  │     │     │           ├── text is sent as the caption of the first image
+  │     │     │           ├── partial failure → unsent attachments stay in the composer
+  │     │     │           └── new messages arrive via WebSocket, one bubble per image
+  │     │     ├── Quick-chat → template picker modal, or "/" slash command
   │     │     │     ├── chatStore.fetchTemplates(workspaceId)
+  │     │     │     │     └── each item shows an image-count badge
   │     │     │     └── select template → chatStore.generateQuickChatMessage()
-  │     │     │           └── fills message input with generated text
+  │     │     │           ├── fills message input with generated text
+  │     │     │           └── applyTemplateImages(mediaLinks)
+  │     │     │                 ├── template images go in front of local ones
+  │     │     │                 ├── a previously picked template's images are replaced
+  │     │     │                 ├── skipped when a document is attached
+  │     │     │                 └── trimmed to the 10-image quota
+  │     │     │           (template images are already public URLs → sent as-is,
+  │     │     │            only local attachments get uploaded)
   │     │     └── Takeover button (if chat unassigned or handled by other)
   │     │           └── chatStore.takeoverChat(conversationId)
   │     │
@@ -493,17 +508,20 @@ When accessed from the sidebar at `/template-chat`, the page reads the active wo
         ├── Table with search and pagination
         │
         ├── "Tambah Template" button → ModalFormTemplateChat (modal: 'add')
-        │     ├── form: namaTemplate, content, mediaLink (optional FileUpload)
-        │     │     ├── FileUpload accepts .jpg .jpeg .png .gif .mp4 up to 5 MB
-        │     │     ├── on file select → templateChatStore.onUploadMedia(file)
-        │     │     │     └── POST /master/saktiform-media → returns URL
-        │     │     └── submit → templateChatStore.onStore({ ..., mediaLink })
+        │     ├── form: namaTemplate, content, images (optional MultipleFileUpload)
+        │     │     ├── accepts .jpg .jpeg .png .webp up to 5 MB each, max 10
+        │     │     ├── type is validated in the modal (the component only checks size)
+        │     │     └── submit → resolveMediaLinks()
+        │     │           ├── per new image: templateChatStore.onUploadMedia(file)
+        │     │           │     └── POST /master/saktiform-media → returns URL
+        │     │           ├── any upload failed → save cancelled, modal stays open
+        │     │           └── templateChatStore.onStore({ ..., mediaLinks, mediaLink: first })
         │     └── templateChatStore.onGetTemplateVariable() loads variable picker
         │
         ├── Row action: Edit → ModalFormTemplateChat (modal: 'edit')
         │     ├── templateChatStore.onDetail(id) pre-fills form
-        │     ├── existing mediaLink shown in FileUpload preview
-        │     └── submit → templateChatStore.onStore({ ..., mediaLink })
+        │     ├── stored images mapped to { url, file: null } — not re-uploaded on save
+        │     └── submit → templateChatStore.onStore({ ..., mediaLinks, mediaLink: first })
         │
         └── Row action: Delete → ConfirmModal → templateChatStore.onDelete(id)
 ```

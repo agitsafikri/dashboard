@@ -67,7 +67,31 @@ const filterForm = reactive({
   statusMessage: '',
   statusOrder: '',
   statusPesan: '',
+  jenisPembayaran: '',
 });
+
+// label tampilan disimpan terpisah agar payload filter tetap bersih
+const selectedJenisPembayaranName = ref('');
+const jenisPembayaranList = ref([
+  {
+    // value kosong -> parameter jenisPembayaran tidak dikirim sama sekali
+    name: 'Semua',
+    value: '',
+  },
+  {
+    name: 'Bank Transfer',
+    value: 'Bank Transfer',
+  },
+  {
+    name: 'COD',
+    value: 'COD',
+  },
+]);
+
+const onSelectJenisPembayaran = (selected: any) => {
+  filterForm.jenisPembayaran = selected.value;
+  selectedJenisPembayaranName.value = selected.name;
+};
 
 const showFilterModal = ref(false);
 
@@ -136,6 +160,8 @@ const onCancelFilter = () => {
   filterForm.endDate = '';
   filterForm.statusOrder = '';
   filterForm.statusPesan = '';
+  filterForm.jenisPembayaran = '';
+  selectedJenisPembayaranName.value = '';
   selectedLabels.value = [];
 };
 
@@ -358,6 +384,18 @@ onMounted(async () => {
               placeholder="Pilih Status Order"
               @select="filterForm.statusOrder = $event.value" />
           </div>
+        </div>
+        <div>
+          <SelectCustom
+            label="Jenis Pembayaran"
+            class="w-auto"
+            :list="jenisPembayaranList"
+            :is-combobox="false"
+            :selected="filterForm.jenisPembayaran"
+            :ro-value="selectedJenisPembayaranName"
+            :with-message="false"
+            placeholder="Pilih Jenis Pembayaran"
+            @select="onSelectJenisPembayaran($event)" />
         </div>
         <div>
           <MultipleSelectCustom
