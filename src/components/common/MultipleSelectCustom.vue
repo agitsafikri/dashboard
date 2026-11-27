@@ -25,6 +25,11 @@ interface propsInterface {
   customClass?: string;
   fieldId?: string;
   fieldName?: string;
+  /**
+   * Menaruh chip terpilih di bawah input, bukan di atasnya. Opt-in supaya
+   * pemakai lama tidak ikut berubah; lihat catatan di template.
+   */
+  chipsBelow?: boolean;
 }
 const props = withDefaults(defineProps<propsInterface>(), {
   roValue: '',
@@ -43,6 +48,7 @@ const props = withDefaults(defineProps<propsInterface>(), {
   list: () => [],
   fieldId: '',
   fieldName: '',
+  chipsBelow: false,
   withMessage: true,
 });
 
@@ -61,9 +67,15 @@ const emits = defineEmits([
 ]);
 
 const searchValue = ref('');
-const filterredList: Ref<listInterface[]> = ref([]);
+const searchKeyword = ref('');
 const typingTimer: any = ref(null);
 const showDropdown = ref(false);
+
+/**
+ * Penanda supaya isi kotak yang datang dari luar tidak disalahartikan sebagai
+ * ketikan user — tanpa ini setiap nilai yang masuk akan membuka daftarnya.
+ */
+let isSyncingRoValue = false;
 
 const clearTime = () => {
   if (typingTimer.value) {
@@ -71,105 +83,107 @@ const clearTime = () => {
   }
 };
 
-const onSearch = (value: string) => {
-  if (!value) return (filterredList.value = props.list!);
-  searchValue.value = value;
-  filterredList.value = props.list!.filter((item: any) =>
-    item.name.toLowerCase().includes(value.toLowerCase())
+// Dihitung ulang, bukan ref yang dimutasi: opsi yang chip-nya dihapus kembali
+// muncul, dan opsi yang sudah terpilih tidak pernah tampil dua kali.
+const filterredList = computed<listInterface[]>(() => {
+  const selectedValues = (props.selected ?? []).map((item) => item.value);
+  const keyword = searchKeyword.value.trim().toLowerCase();
+
+  return (props.list ?? []).filter(
+    (item) =>
+      !selectedValues.includes(item.value) &&
+      (!keyword ||
+        String(item?.name ?? item?.value ?? '')
+          .toLowerCase()
+          .includes(keyword))
   );
+});
+
+/** Mengosongkan kotak pencarian tanpa dianggap sebagai ketikan user. */
+const clearKeyword = () => {
+  clearTime();
+  isSyncingRoValue = true;
+  searchValue.value = '';
+  searchKeyword.value = '';
+  nextTick(() => {
+    isSyncingRoValue = false;
+  });
 };
 
-const handleTimer = (value: string) => {
-  clearTime();
-  typingTimer.value = setTimeout(() => {
-    onSearch(value);
-  }, 500);
-};
 const selectData = (e: any) => {
-  showDropdown.value = false;
+  // Daftar sengaja dibiarkan terbuka: ini pilihan jamak, dan menutupnya tiap
+  // satu item berarti membuka-tutup sebanyak jumlah yang ingin dipilih.
+  // Kata kunci ikut dibersihkan supaya daftar kembali utuh untuk pilihan
+  // berikutnya.
+  clearKeyword();
+
   emits('select', e);
 };
+
 const blur = (e: any) => {
   emits('blur', e);
-};
 
-watch(
-  () => props.list,
-  () => {
-    filterredList.value = props.list!;
-  },
-  { immediate: true }
-);
+  // Penutup satu-satunya sejak mouseleave dilepas. Klik pada item tidak sampai
+  // ke sini karena dropdown menahan mousedown, jadi fokusnya tidak lepas.
+  showDropdown.value = false;
+
+  clearKeyword();
+};
 
 watch(
   () => props.roValue,
   () => {
-    searchValue.value = props.roValue;
+    isSyncingRoValue = true;
+    searchValue.value = props.roValue ?? '';
+    nextTick(() => {
+      isSyncingRoValue = false;
+    });
   },
   { immediate: true }
 );
 
-watch(
-  () => props.selected,
-  () => {
-    if (!props.selected) return;
-    else
-      props.selected.forEach((item: any) => {
-        filterredList.value = filterredList.value.filter(
-          (i: any) => i.value !== item.value
-        );
-      });
-  }
-);
+/**
+ * Penyaringan mengikuti isi kotaknya, bukan event keyup. keyup melewatkan
+ * tempel lewat mouse, perubahan dari IME, dan tombol hapus bawaan peramban —
+ * tiga cara mengubah teks yang membuat pencarian terasa mati.
+ */
+watch(searchValue, (value) => {
+  if (isSyncingRoValue) return;
+
+  // Mengetik selalu membuka daftarnya: hasil saringan yang tersembunyi sama
+  // saja dengan pencarian yang tidak bekerja.
+  showDropdown.value = true;
+
+  clearTime();
+  typingTimer.value = setTimeout(() => {
+    searchKeyword.value = value;
+  }, 300);
+});
+
+onUnmounted(clearTime);
 </script>
 
 <template>
-  <InputCustom
-    v-if="!readonly"
-    :custom-class="
-      error && !disabled
-        ? 'error'
-        : disabled
-          ? 'cursor-not-allowed'
-          : '' + 'white-bg cursor-pointer ' + customClass
-    "
-    :disabled="disabled"
-    :readonly="false"
-    v-model="searchValue"
-    type="text"
-    :placeholder="placeholder"
-    :with-message="withMessage"
-    :message="message"
-    :message-type="messageType"
-    :label="label"
-    :loading="loading"
-    :required="required"
-    :field-id="fieldId"
-    :field-name="fieldName"
-    @click.prevent="showDropdown = !showDropdown"
-    @blur="blur"
-    @keyup="handleTimer(searchValue)">
-    <template #suffix-icon="{ class: cls }">
-      <magnify :class="cls" />
-    </template>
+  <div class="multiple-select" v-if="!readonly">
+    <label v-if="label" :for="fieldId">
+      {{ label }} <span class="danger" v-if="required">*</span>
+    </label>
+
+    <!--
+      Bawaannya chip di atas input: daftar opsi melayang menutupi apa pun
+      yang ada di bawah input, sehingga chip yang baru dipilih tersembunyi
+      persis saat daftarnya dibiarkan terbuka.
+
+      `chipsBelow` menukar urutannya lewat `order`, bukan dengan
+      menggandakan markup — akar komponen ini memang flex kolom, jadi satu
+      aturan sudah cukup dan chipnya tetap satu blok di DOM. Yang memilih
+      mode itu menerima konsekuensi di atas: chip tertutup selama daftar
+      opsi terbuka.
+    -->
     <div
-      v-if="showDropdown"
-      class="dropdown-custom"
-      :style="label ? 'margin-top: 4rem' : ''"
-      @mouseleave="showDropdown = false">
-      <div v-if="filterredList.length === 0" class="no-data">
-        Data tidak ditemukan
-      </div>
-      <div
-        v-for="(data, index) in filterredList"
-        :key="`data-${index}`"
-        :ref="`data-item-${index}`"
-        class="dropdown-item"
-        @click.prevent="selectData(data)">
-        {{ data.name }}
-      </div>
-    </div>
-    <div class="selected-items m-8-top d-flex flex-wrap gap-8">
+      v-if="selected.length > 0"
+      class="selected-items d-flex flex-wrap-wrap gap-8"
+      :class="{ 'chips-below': chipsBelow }">
       <div
         v-for="(item, index) in selected"
         :key="`item-${index}`"
@@ -180,10 +194,97 @@ watch(
         </div>
       </div>
     </div>
-  </InputCustom>
+
+    <InputCustom
+      :custom-class="
+        error && !disabled
+          ? 'error'
+          : disabled
+            ? 'cursor-not-allowed'
+            : '' + 'white-bg cursor-pointer ' + customClass
+      "
+      :disabled="disabled"
+      :readonly="false"
+      v-model="searchValue"
+      type="text"
+      :placeholder="placeholder"
+      :with-message="withMessage"
+      :message="message"
+      :message-type="messageType"
+      :loading="loading"
+      :required="required"
+      :field-id="fieldId"
+      :field-name="fieldName"
+      @click.prevent="showDropdown = true"
+      @blur="blur">
+      <template #suffix-icon="{ class: cls }">
+        <magnify :class="cls" />
+      </template>
+      <!--
+        mousedown ditahan di tiap item, bukan di kotaknya: menahan di kotak
+        ikut membatalkan seretan batang gulir. Yang dicegah adalah input
+        kehilangan fokus sebelum klik item terbaca, supaya blur yang menutup
+        daftar tidak mendahului pilihannya.
+
+        Penutupan lewat mouseleave dilepas: daftar yang menyusut karena
+        tersaring akan lepas dari bawah kursor dan menutup dirinya sendiri di
+        tengah pencarian.
+      -->
+      <div v-if="showDropdown" class="dropdown-custom">
+        <div v-if="filterredList.length === 0" class="no-data">
+          Data tidak ditemukan
+        </div>
+        <div
+          v-for="(data, index) in filterredList"
+          :key="`data-${index}`"
+          class="dropdown-item"
+          @mousedown.prevent
+          @click.prevent="selectData(data)">
+          {{ data.name }}
+        </div>
+      </div>
+    </InputCustom>
+  </div>
 </template>
 
 <style lang="scss" scoped>
+.multiple-select {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+
+  > label {
+    font-size: 0.8rem;
+  }
+}
+
+/*
+ * .dropdown-custom global dibatasi max-height 100px — cukup untuk tiga baris,
+ * sementara daftar di sini bisa puluhan opsi. Dilonggarkan hanya untuk
+ * komponen ini.
+ *
+ * Angkanya sengaja tetap di bawah tinggi daftar yang panjang. Kalau max-height
+ * melampaui isinya, daftar tidak punya scroll sendiri dan gulirannya jatuh ke
+ * elemen di belakangnya — modal ikut bergerak, dan pemuatan halaman berikutnya
+ * yang bersandar pada posisi gulir daftar tidak akan pernah terpicu.
+ */
+.multiple-select :deep(.dropdown-custom) {
+  max-height: 200px;
+  /* Sampai di ujung daftar, gulirannya berhenti di sini — tidak diteruskan ke
+     modal di belakangnya. */
+  overscroll-behavior: contain;
+}
+
+/*
+ * Akar komponen ini flex kolom, dan semua anaknya ber-order 0 sehingga
+ * urutannya mengikuti DOM. Menaikkan order chip ke 1 memindahkannya ke
+ * belakang input tanpa menyentuh markup.
+ */
+.selected-items.chips-below {
+  order: 1;
+}
+
 .selected-items {
   .selected-item {
     font-size: 0.8rem;

@@ -8,14 +8,23 @@ import messageOpenOutline from 'icons/MessageProcessingOutline.vue';
 import Badge from '~/components/common/Badge.vue';
 import type { ChatItem, RoleOption } from '../types';
 import Modal from '~/components/common/Modal.vue';
-import { ref, onMounted, reactive, watch, computed } from 'vue';
+import DateRangePicker from '~/components/common/DateRangePicker.vue';
+import {
+  ref,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  reactive,
+  watch,
+  computed,
+} from 'vue';
 
 import MultipleSelectCustom from '~/components/common/MultipleSelectCustom.vue';
 import { useChatStore } from '~/modules/chat/store/chatStore';
 import { useLabelStore } from '~/modules/chat/store/labelStore';
 import { useAuthStore } from '~/modules/auth/stores/authStore';
 
-defineProps<{
+const props = defineProps<{
   chats: ChatItem[];
   selectedChatId?: number | string;
   assignedCount: number;
@@ -32,7 +41,9 @@ const emit = defineEmits<{
   (e: 'search', keyword: string): void;
   (e: 'apply-filter', filters: any): void;
   (e: 'filter-unread', status: boolean | undefined): void;
-  (e: 'load-more', event: Event): void;
+  // tanpa payload: ChatList sudah memastikan posisinya, halaman hanya
+  // memutuskan apakah masih ada halaman berikutnya
+  (e: 'load-more'): void;
 }>();
 
 const chatStore = useChatStore();
@@ -79,8 +90,10 @@ const jenisPembayaranList = ref([
     value: '',
   },
   {
+    // Nilai mengikuti enum backend (JenisPembayaran), bukan label tampilannya
+    // — sama seperti daftar di filter pesanan.
     name: 'Bank Transfer',
-    value: 'Bank Transfer',
+    value: 'BANK_TRANSFER',
   },
   {
     name: 'COD',
@@ -95,9 +108,46 @@ const onSelectJenisPembayaran = (selected: any) => {
 
 const showFilterModal = ref(false);
 
-const handleScroll = (event: Event) => {
-  emit('load-more', event);
+const listRef = ref<HTMLElement | null>(null);
+
+const isAtBottom = () => {
+  const el = listRef.value;
+  if (!el) return false;
+
+  return el.scrollTop + el.clientHeight >= el.scrollHeight - 10;
 };
+
+// Pemeriksaan posisi pindah ke sini karena elemen scroll-nya milik
+// komponen ini; halaman cukup memutuskan apakah masih ada halaman
+// berikutnya.
+const handleScroll = () => {
+  if (isAtBottom()) emit('load-more');
+};
+
+/**
+ * Kalau halaman pertama tidak setinggi daftarnya, tidak akan pernah ada
+ * event scroll — dan tanpa scroll, halaman berikutnya tidak pernah diminta.
+ * Daftar mentok di 10 percakapan dan terasa seperti tidak bisa digulir
+ * padahal di server masih ada sisanya. Tidak bisa jadi perulangan tanpa
+ * henti: halaman berhenti meminta begitu halaman terakhir tercapai, dan
+ * watcher ini hanya menyala ketika jumlah percakapan benar-benar bertambah.
+ */
+const fillViewport = async () => {
+  await nextTick();
+
+  const el = listRef.value;
+  if (!el) return;
+
+  if (el.scrollHeight <= el.clientHeight) emit('load-more');
+};
+
+watch(() => props.chats.length, fillViewport);
+onMounted(() => {
+  fillViewport();
+  // Memperbesar jendela atau zoom out membuat daftar yang tadinya melimpah
+  // jadi muat lagi — buntu yang sama kembali tanpa ini.
+  window.addEventListener('resize', fillViewport);
+});
 
 const handleFilter = () => {
   showFilterModal.value = true;
@@ -129,6 +179,29 @@ const currentFilterColor = computed(() => {
   return 'primary';
 });
 
+/**
+ * Pintasan hanya mengisi kedua kolom tanggal; filternya tetap baru berjalan
+ * setelah tombol Terapkan ditekan, sama seperti memilih tanggal manual.
+ *
+ * Mode 'date' karena kolom di sini menyimpan tanggal tanpa jam — jamnya
+ * dirakit onConfirmSave saat payload dibentuk.
+ */
+/**
+ * Jembatan v-model ke DateRangePicker, bermode `date`: kolom di sini
+ * menyimpan tanggal tanpa jam, dan jamnya baru dirangkai saat payload
+ * dibentuk (` 00:00` dan ` 23:59` di onConfirmSave).
+ */
+const periodeChat = computed<{ start: string; end: string } | null>({
+  get: () =>
+    filterForm.startDate && filterForm.endDate
+      ? { start: filterForm.startDate, end: filterForm.endDate }
+      : null,
+  set: (value) => {
+    filterForm.startDate = value?.start ?? '';
+    filterForm.endDate = value?.end ?? '';
+  },
+});
+
 const onConfirmSave = () => {
   const payload: any = { ...filterForm };
 
@@ -145,6 +218,13 @@ const onConfirmSave = () => {
   emit('apply-filter', payload);
   showFilterModal.value = false;
 };
+
+// Tanpa ini, mengetik lalu langsung pindah halaman memicu emit ke komponen
+// yang sudah mati dan dua request daftar chat yang tidak terpakai.
+onUnmounted(() => {
+  if (searchTimeout) clearTimeout(searchTimeout);
+  window.removeEventListener('resize', fillViewport);
+});
 
 watch(searchQuery, (newVal) => {
   if (searchTimeout) clearTimeout(searchTimeout);
@@ -275,11 +355,23 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div class="flex-grow-1 overflow-y-auto" @scroll="handleScroll">
+    <div
+      ref="listRef"
+      class="flex-grow-1 overflow-y-auto position-relative"
+      @scroll="handleScroll">
+      <!-- top-0/left-0/z-10 bukan kelas yang ada di proyek ini, jadi overlay
+           ini dulu tidak pernah menutupi daftarnya — ia hanya menumpuk di
+           posisi statisnya. Penempatannya ditulis langsung. -->
       <div
         v-if="isLoading"
-        class="position-absolute top-0 left-0 z-10 d-flex align-items-center justify-content-center"
-        style="background: rgba(255, 255, 255, 0.7)">
+        class="position-absolute z-5 d-flex align-items-center justify-content-center"
+        style="
+          top: 0;
+          right: 0;
+          bottom: 0;
+          left: 0;
+          background: rgba(255, 255, 255, 0.7);
+        ">
         <span class="fz-px-12 neutral-500 fw-bold">Mencari data...</span>
       </div>
 
@@ -343,23 +435,18 @@ onMounted(async () => {
     <template #content="{ class: cls }">
       <div class="d-flex flex-direction-column gap-10 p-10-y" :class="cls">
         <p>Tanggal</p>
-        <div class="neutral-100-bg card d-grid grid-cols-2 gap-8">
-          <div>
-            <InputCustom
-              label="Tanggal Awal"
-              placeholder="Pilih tanggal Awal"
-              type="date"
-              v-model="filterForm.startDate" />
-          </div>
-          <div>
-            <InputCustom
-              label="Tanggal Akhir"
-              placeholder="Pilih tanggal Akhir"
-              type="date"
-              v-model="filterForm.endDate" />
-          </div>
+        <div class="neutral-100-bg card d-flex flex-direction-column gap-8">
+          <!-- Mode `date`: tanpa pemilih jam, karena kolomnya memang
+               menyimpan tanggal saja dan jamnya dirangkai saat dikirim. -->
+          <DateRangePicker
+            placeholder="Semua periode"
+            calendar-mode="date"
+            with-shortcuts
+            with-empty
+            :columns="1"
+            v-model="periodeChat" />
         </div>
-        <div class="d-grid grid-cols-2 align-items-center gap-10">
+        <div class="d-grid grid-template-columns-2 align-items-center gap-10">
           <div>
             <SelectCustom
               label="Status Pesan"

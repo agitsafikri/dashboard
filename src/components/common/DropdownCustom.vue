@@ -44,7 +44,7 @@ const dropdownAction = (action: any) => {
             menu.label === 'Hapus' ||
             menu.label === 'Tolak' ||
             menu.label === 'Batalkan'
-              ? 'color-danger'
+              ? 'danger'
               : ''
           "
           @click.prevent="dropdownAction(menu.action)">

@@ -12,7 +12,7 @@ meta:
   parent: produk
   layout: dashboardLayout
   requiredAuth: 1
-  rolePermission: ['OWNER', 'ADMIN', 'CUSTOMER_SERVICE']
+  rolePermission: ['OWNER', 'ADMIN']
   breadcrumb:
     - name: Produk
       route: { name: 'produk' }

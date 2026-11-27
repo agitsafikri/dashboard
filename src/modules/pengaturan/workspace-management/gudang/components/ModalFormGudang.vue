@@ -211,6 +211,7 @@ onMounted(() => {
             <SelectCustom
               label="Provinsi"
               :list="locationStore.provinces"
+              is-combobox
               field-id="provinsi"
               field-name="provinsi"
               placeholder="Pilih Provinsi"
@@ -240,6 +241,7 @@ onMounted(() => {
             <SelectCustom
               label="Kota/Kabupaten"
               :list="locationStore.cities"
+              is-combobox
               field-id="kota"
               field-name="kota"
               placeholder="Pilih Kota/Kabupaten"
@@ -254,6 +256,7 @@ onMounted(() => {
             <SelectCustom
               label="Kecamatan"
               :list="locationStore.districts"
+              is-combobox
               field-id="kecamatan"
               field-name="kecamatan"
               placeholder="Pilih Kecamatan"

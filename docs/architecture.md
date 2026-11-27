@@ -239,6 +239,20 @@ The `chatStore` deviates: it manages two separate paginated lists (`assignedChat
 
 All stores in `src/stores/` and `src/modules/**/stores/` are globally auto-imported — no `import` statement is needed in any page or component.
 
+The chat module is the exception: its stores live in `src/modules/chat/store/` (**singular**), which no auto-import glob matches, so every chat store must be imported explicitly.
+
+### Store IDs must be unique
+
+Pinia keys instances by the id passed to `defineStore`, not by file path. If two different store files share an id, **whichever definition is used first in a session creates the instance, and every later caller gets that same instance** — including callers that expect a completely different API. There is no error at build time and no warning in production; the symptom is an intermittent `x is not a function` or a silently empty form, and it changes depending on which page the user opened first. A reload on the affected page "fixes" it, which makes the bug look like a loading race.
+
+This happened with `locationStore`: the chat order forms and the gudang settings both defined `defineStore('locationStore')` with incompatible actions (`fetchProvinces` vs `onIndexProvince`). The chat store is now `useChatLocationStore` with id `chatLocationStore`.
+
+When adding a store, check that its id is not already taken:
+
+```bash
+grep -rn "defineStore(" src/ --include=*.ts
+```
+
 ---
 
 ## API Layer
@@ -548,13 +562,13 @@ Exports `fieldInfo = { type: 'info', message: '' }` — the base shape for a for
 src/assets/styles/index.scss        ← root; imported once in main.ts
 ├── bases/baseIndex.scss            ← @use of all 14 utility sheets
 │   ├── border.scss                 ← border utility classes
-│   ├── box.scss                    ← flex/grid helpers
+│   ├── box.scss                    ← .box-sizing-{v}, .box-shadow-1, .shadow-custom
 │   ├── button.scss                 ← .btn-primary, .btn-secondary, .btn-outline
 │   ├── color.scss                  ← color variables + color utility classes
 │   ├── display.scss                ← .d-flex, .d-block, .d-grid, etc.
 │   ├── font.scss                   ← .fw-bold, .fz-px-{n}, etc.
 │   ├── input.scss                  ← base input styles
-│   ├── object.scss                 ← cursor, pointer-events
+│   ├── object.scss                 ← object-fit, .opacity-{0,1}, .transition-all, cursor
 │   ├── overflow.scss               ← overflow utilities
 │   ├── position.scss               ← .position-relative, .position-absolute, etc.
 │   ├── size.scss                   ← .w-{n}, .h-{n}, .w-p-{n} (percentage), etc.
@@ -577,6 +591,17 @@ src/assets/styles/index.scss        ← root; imported once in main.ts
 ```
 
 The styling system uses **utility classes** (atomic CSS approach) defined in `bases/`. Pages and components compose these classes directly on HTML elements rather than writing scoped styles, except for layout-specific rules.
+
+#### Kelas hantu
+
+Kelas yang tidak ada aturannya tidak menimbulkan kesalahan apa pun — tidak di `vue-tsc`, tidak di `vite build`, tidak di konsol peramban. Elemennya hanya tampil tanpa gaya yang dimaksud penulisnya. Yang paling sering lolos adalah ejaan dari kerangka kerja lain: `text-center`, `mt-5`, `text-danger`, `flex-shrink-0`.
+
+Dua hal membuatnya sulit diperiksa:
+
+1. **Jangan mencari di sumber SCSS.** Sebagian besar kelas lahir dari perulangan ber-interpolasi (`.flex-#{$i}`, `.m-#{$i}-top`, `.grid-template-columns-#{$i}`), sehingga namanya tidak pernah muncul utuh di berkas `.scss`. Patokannya CSS hasil build.
+2. **Jangan membaca seluruh `dist/assets/*.css`.** Berkas ber-hash dari build lama menumpuk di sana; kelas yang sudah dihapus masih "ada" di salah satunya. Pakai berkas yang dirujuk `dist/index.html`, lalu saring sisanya dengan mtime yang sama.
+
+Saat menemukan satu, pilihannya dua: ganti ke kelas yang memang ada (`text-center` → `text-align-center`, `mt-5` → `m-5-top`), atau — bila namanya memang celah di keluarga yang sudah ada — tambahkan ke `bases/`. `flex-shrink-0` termasuk yang kedua: perulangannya dulu mulai dari 1.
 
 ### Fonts
 

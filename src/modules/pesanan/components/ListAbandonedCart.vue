@@ -154,6 +154,7 @@ onMounted(() => {
     :list-data="pesananStore.items"
     :is-with-checkbox="true"
     :is-overflow-x="true"
+    :is-centered="true"
     :pagination="request"
     :search="request.search"
     @set-sort="setSort"

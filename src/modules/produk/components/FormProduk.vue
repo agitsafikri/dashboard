@@ -29,6 +29,10 @@ const router = useRouter();
 const authStore = useAuthStore();
 const alertStore = useAlertStore();
 const masterStore = useMasterStore();
+const headerStore = useHeaderStore();
+// Dasar perhitungan biaya COD. Nilainya kontrak backend, jangan diubah:
+// hanya-produk = harga setelah diskon, produk-pengiriman = harga + ongkir,
+// hanya-pengiriman = ongkir saja.
 const tipeBiayaList = ref([
   {
     name: 'Hanya Produk',
@@ -38,6 +42,10 @@ const tipeBiayaList = ref([
     name: 'Produk + Pengiriman',
     value: 'produk-pengiriman',
   },
+  {
+    name: 'Hanya Pengiriman',
+    value: 'hanya-pengiriman',
+  },
 ]);
 const listGudang: Ref<Array<any>> = ref([]);
 const roValueGudang = ref('');
@@ -45,6 +53,13 @@ const formPage = ref(1);
 const modal: Ref<string | null> = ref(null);
 const loading: Ref<string | null> = ref(null);
 const formState = ref(route.params.id ? 'edit' : 'create');
+
+// Customer service hanya boleh melihat produk. Seluruh kontrol dikunci lewat
+// <fieldset disabled>, jadi field yang ditambahkan nanti ikut terkunci tanpa
+// perlu diingat satu per satu. Penegakan sebenarnya tetap tugas backend.
+const isReadonly = computed(
+  () => authStore.user.role === 'CUSTOMER_SERVICE'
+);
 const produkId = computed(() => (route.params.id as string) || null);
 const finalUrlCheckout = ref('');
 // const listFieldType = [
@@ -630,6 +645,15 @@ const onGudangSubmited = async () => {
 };
 
 onMounted(() => {
+  // Breadcrumb di meta route selalu tertulis "Ubah Produk"; untuk CS halaman
+  // ini adalah detail, bukan form ubah.
+  if (isReadonly.value) {
+    headerStore.setBreadcrumb([
+      { name: 'Produk', route: { name: 'produk' } },
+      { name: 'Detail Produk', route: null },
+    ]);
+  }
+
   // formConfigStore adalah singleton yang tidak pernah direset sendiri — tanpa ini
   // pratinjau produk baru masih menampilkan konfigurasi produk yang dibuka sebelumnya.
   formConfigStore.reset();
@@ -694,6 +718,7 @@ onMounted(() => {
   <div class="form-produk">
     <div class="left-pane">
       <div v-if="formPage === 1">
+        <fieldset class="form-lock" :disabled="isReadonly">
         <div class="card">
           <p class="primary fw-bold m-16-bottom">Produk</p>
           <InputCustom
@@ -721,6 +746,7 @@ onMounted(() => {
           </InputCustom>
 
           <MultipleFileUpload
+            :disabled="isReadonly"
             label="Gambar Produk"
             required
             :width="100"
@@ -750,11 +776,13 @@ onMounted(() => {
                 v-model="produkStore.item.poinFitur[index]"
                 placeholder="Masukkan poin produk" />
               <deleteOutline
+                v-if="!isReadonly"
                 class="m-8-left danger cursor-pointer"
                 @click="removePoinProduk(index)" />
             </div>
           </div>
           <ButtonCustom
+            v-if="!isReadonly"
             color="neutral"
             type="outline"
             class="w-p-100 m-8-top"
@@ -830,11 +858,13 @@ onMounted(() => {
                 </InputCustom>
               </div>
               <deleteOutline
+                v-if="!isReadonly"
                 class="m-8-left danger cursor-pointer"
                 @click="removeAtributProduk(index)" />
             </div>
           </div>
           <ButtonCustom
+            v-if="!isReadonly"
             color="neutral"
             type="outline"
             class="w-p-100 m-8-top"
@@ -849,6 +879,7 @@ onMounted(() => {
 
           <div class="border-top-1-solid-neutral m-16-top p-16-top">
             <SwitchButton
+              :disabled="isReadonly"
               :value="produkStore.item.hidePrice"
               label="Sembunyikan harga"
               @input="produkStore.item.hidePrice = $event" />
@@ -987,6 +1018,7 @@ onMounted(() => {
           modal="add"
           @close="showGudangModal = false"
           @submited="onGudangSubmited" />
+        </fieldset>
         <div
           class="button-group w-p-100 d-flex justify-content-center m-16-top">
           <ButtonCustom
@@ -1004,6 +1036,7 @@ onMounted(() => {
       </div>
 
       <div v-if="formPage === 2">
+        <fieldset class="form-lock" :disabled="isReadonly">
         <!-- <div class="card">
           <p class="primary fw-bold m-16-bottom">Form Penerima</p>
           <div class="form-configs">
@@ -1094,6 +1127,7 @@ onMounted(() => {
 
           <div class="card m-8-bottom">
             <SwitchButton
+              :disabled="isReadonly"
               :value="produkStore.item.hideFormLabel"
               label="Sembunyikan semua label form"
               @input="produkStore.item.hideFormLabel = $event" />
@@ -1287,6 +1321,7 @@ onMounted(() => {
               :key="index">
               <div class="flex-wrap-wrap card w-p-100 d-flex gap-8">
                 <FileUpload
+                  :disabled="isReadonly"
                   class="flex-1"
                   :width="150"
                   :height="150"
@@ -1317,11 +1352,13 @@ onMounted(() => {
                 </div>
               </div>
               <deleteOutline
+                v-if="!isReadonly"
                 class="m-8-left danger cursor-pointer"
                 @click="removeTestimoni(index)" />
             </div>
           </div>
           <ButtonCustom
+            v-if="!isReadonly"
             color="neutral"
             type="outline"
             class="w-p-100 m-8-top"
@@ -1390,6 +1427,7 @@ onMounted(() => {
             v-model="produkStore.item.embededPurchaseScript"
             placeholder="Masukkan script" />
         </div>
+        </fieldset>
         <div
           class="button-group w-p-100 d-flex justify-content-center m-16-top">
           <ButtonCustom
@@ -1400,7 +1438,11 @@ onMounted(() => {
             @click="formPage = 1">
             Kembali
           </ButtonCustom>
-          <ButtonCustom color="primary" :min-width="150" @click="submitData">
+          <ButtonCustom
+            v-if="!isReadonly"
+            color="primary"
+            :min-width="150"
+            @click="submitData">
             Simpan
           </ButtonCustom>
         </div>
@@ -1467,7 +1509,7 @@ onMounted(() => {
                   name="product-option"
                   :id="'option-' + option.id"
                   :value="option.id" />
-                <label :for="'option-' + option.id">
+                <label class="fw-bold" :for="'option-' + option.id">
                   <span class="text">{{ option.deskripsi }}</span>
                   <span class="price">{{
                     setMoneyDelimiter(option.harga)
@@ -1513,7 +1555,7 @@ onMounted(() => {
               <p class="title ff-open-sans">Metode Pembayaran</p>
               <div class="payment-method-list" v-if="isCOD || isBankTransfer">
                 <div class="payment-method-item" v-if="isCOD">
-                  <label for="payment-method-1">
+                  <label class="fw-bold" for="payment-method-1">
                     <img :src="codIcon" /> (Bayar di Tempat)</label
                   >
                   <input
@@ -1522,7 +1564,7 @@ onMounted(() => {
                     id="payment-method-1" />
                 </div>
                 <div class="payment-method-item" v-if="isBankTransfer">
-                  <label for="payment-method-2">
+                  <label class="fw-bold" for="payment-method-2">
                     <img :src="bankTransferIcon" /> Bank Transfer</label
                   >
                   <input

@@ -25,6 +25,9 @@ const props = defineProps<{
   selectedRegionNames: { provinsi: string; kota: string; kecamatan: string };
 
   isLoadingAttributes: boolean;
+  /** opsi produk dipasok server halaman demi halaman */
+  isLoadingProducts?: boolean;
+  hasMoreProducts?: boolean;
   isSubmitting: boolean;
   showConfirmModal: boolean;
   grandTotal: number;
@@ -37,6 +40,8 @@ const emit = defineEmits<{
   (e: 'cancel-modal'): void;
 
   (e: 'select-product', item: any): void;
+  (e: 'search-product', keyword: string): void;
+  (e: 'load-more-product'): void;
   (e: 'select-attribute', item: any): void;
   (e: 'select-payment', item: any): void;
 
@@ -65,7 +70,7 @@ onMounted(() => {
       <div class="p-20-bottom border-bottom-1-solid-neutral">
         <p class="fz-px-20 fw-bold primary">Tambah Pesanan</p>
       </div>
-      <div class="d-grid grid-cols-2 gap-20">
+      <div class="d-grid grid-template-columns-2 gap-20">
         <!-- grid kiri -->
         <div class="d-flex flex-direction-column">
           <InputCustom
@@ -87,7 +92,7 @@ onMounted(() => {
             :ro-value="selectedRegionNames.provinsi"
             @select="(e) => emit('select-provinsi', e)"
             :list="provinceOptions"
-            :is-combobox="false"
+            is-combobox
             placeholder="Pilih Provinsi" />
 
           <SelectCustom
@@ -96,7 +101,7 @@ onMounted(() => {
             :ro-value="selectedRegionNames.kota"
             @select="(e) => emit('select-kota', e)"
             :list="cityOptions"
-            :is-combobox="false"
+            is-combobox
             placeholder="Pilih Kota"
             :disabled="!formData.provinsiId" />
 
@@ -106,20 +111,28 @@ onMounted(() => {
             :ro-value="selectedRegionNames.kecamatan"
             @select="(e) => emit('select-kecamatan', e)"
             :list="districtOptions"
-            :is-combobox="false"
+            is-combobox
             placeholder="Pilih Kecamatan"
             :disabled="!formData.kotaId" />
         </div>
         <!-- grid kanan -->
         <div class="d-flex flex-direction-column">
+          <!-- is-combobox membuat kotaknya bisa diketik, is-find-external
+               membuat ketikan itu dicari ke server alih-alih menyaring
+               daftar yang sudah termuat. -->
           <SelectCustom
             label="Produk"
             class="w-auto"
             :ro-value="selectedProductName"
-            @select="(e) => emit('select-product', e)"
             :list="productOptions"
-            :is-combobox="false"
-            placeholder="Pilih Produk" />
+            is-combobox
+            is-find-external
+            :options-loading="isLoadingProducts"
+            :has-more="hasMoreProducts"
+            placeholder="Cari atau pilih produk"
+            @find-external="(e: string) => emit('search-product', e)"
+            @load-more="emit('load-more-product')"
+            @select="(e) => emit('select-product', e)" />
 
           <SelectCustom
             label="Variasi Produk"
@@ -211,50 +224,42 @@ onMounted(() => {
           </p>
           <p class="fw-bold">
             Potongan diskon :
-            <span class="fw-normal text-danger"
+            <span class="fw-normal danger"
               >- Rp {{ Number(formData.diskon).toLocaleString('id-ID') }}</span
             >
           </p>
         </div>
         <div
-          class="d-flex align-items-center justify-content-space-between text-xl fw-bold border-top-2-solid-primary p-10-top">
+          class="d-flex align-items-center justify-content-space-between fz-px-20 fw-bold border-top-2-solid-primary p-10-top">
           <p>Total</p>
           <p>Rp {{ grandTotal.toLocaleString('id-ID') }}</p>
         </div>
       </div>
     </div>
   </div>
-  <Modal
-    :visible="showConfirmModal"
-    size="small"
-    position="center"
-    overflow="visible">
+  <Modal :visible="showConfirmModal" size="small" position="center">
     <template #header="{ class: cls }">
-      <div
-        :class="cls"
-        class="d-flex justify-content-space-between align-items-center border-bottom-2-solid-neutral p-10-bottom">
-        <h3 class="fw-bold fz-px-18 m-0">Konfirmasi Pesanan</h3>
+      <div class="d-flex align-items-center" :class="cls">
+        <span class="fw-bold">Konfirmasi Pesanan</span>
       </div>
     </template>
-
     <template #content="{ class: cls }">
       <p :class="cls" class="text-align-center p-20-y fz-px-16">
         Apakah data pesanan sudah benar?
       </p>
     </template>
-
     <template #action="{ class: cls }">
-      <div :class="cls" class="d-flex justify-content-center gap-10 p-10-top">
+      <div class="d-flex justify-content-center gap-10" :class="cls">
         <ButtonCustom
-          color="danger"
           type="outline"
+          color="danger"
           @click="emit('cancel-modal')">
           Batal
         </ButtonCustom>
         <ButtonCustom
-          type="outline"
-          @click="emit('confirm')"
-          :loading="isSubmitting">
+          color="primary"
+          :loading="isSubmitting"
+          @click="emit('confirm')">
           Simpan
         </ButtonCustom>
       </div>

@@ -33,7 +33,7 @@ Module-level components under `src/modules/**/components/` are feature-specific 
 **Props:**
 | Prop | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `variant` | `'open' \| 'pending' \| 'closed' \| 'paid' \| 'unpaid'` | No | `'open'` | Controls color |
+| `variant` | `string` | No | `'open'` | Controls color. Known values: `open`, `pending`, `closed` (conversation) and `paid`, `unpaid`, `cancelled`, `delete` (order). Anything else falls back to `neutral` instead of rendering an unstyled badge. Deliberately not a closed union — the value comes from the backend. |
 | `label` | `string` | No | `''` | Display text |
 
 **Emits:** None
@@ -257,7 +257,9 @@ Module-level components under `src/modules/**/components/` are feature-specific 
 
 **Used in:** Date fields across order forms, filter panels
 
-**Reusability notes:** Pair with `DateRangePicker` for range selection. The `minDate: 'current'` default prevents selecting past dates — override explicitly when editing historical records.
+**Reusability notes:** Pair with `DateRangePicker` for range selection — its panel mode (`withShortcuts`) already carries the preset periods, so a separate preset control is no longer needed. The `minDate: 'current'` default prevents selecting past dates — override explicitly when editing historical records.
+
+`modelValue` is watched, so writing to it from outside (a preset, a reset, a form that fills dates automatically) moves the calendar selection too. The input text always followed `modelValue` because it is rendered from it directly; the calendar inside the popover did not, and used to keep highlighting the old date.
 
 ---
 
@@ -265,7 +267,7 @@ Module-level components under `src/modules/**/components/` are feature-specific 
 
 **File:** [src/components/common/DateRangePicker.vue](../src/components/common/DateRangePicker.vue)
 
-**Purpose:** Date range picker that returns a `{ start, end }` object.
+**Purpose:** Date range picker that returns a `{ start, end }` object. Punya dua mode tampilan: popover bawaan v-calendar (bawaan), dan panel dengan daftar pintasan + tombol Terapkan (`withShortcuts`).
 
 **Props:**
 | Prop | Type | Required | Default |
@@ -277,10 +279,47 @@ Module-level components under `src/modules/**/components/` are feature-specific 
 | `required` | `boolean` | No | `false` |
 | `customClass` | `string` | No | `''` |
 | `calendarMode` | `'date' \| 'dateTime'` | No | `'date'` |
+| `withShortcuts` | `boolean` | No | `false` |
+| `withEmpty` | `boolean` | No | `false` |
+| `emptyLabel` | `string` | No | `'Semua Periode'` |
+| `columns` | `number` | No | `1` |
 
 **Emits:** `update:modelValue`
 
 **v-model:** `modelValue`
+
+#### Mode panel (`withShortcuts`)
+
+Mengganti popover bawaan dengan panel sendiri: daftar pintasan di kiri
+(dari `dateRangeShortcuts`, plus "Semua Periode" bila `withEmpty`),
+kalender di kanan, dan Batal/Terapkan di bawah. `columns` menentukan
+berapa bulan ditampilkan berdampingan; di bawah 800px daftar pintasan
+otomatis pindah ke atas kalender sebagai baris yang bisa digeser.
+
+**Opt-in, bukan bawaan.** Tanpa prop ini komponen berperilaku persis
+seperti sebelumnya — langsung menerapkan begitu rentang lengkap dipilih —
+sehingga Beranda tidak ikut berubah.
+
+Perbedaan perilakunya penting: di mode panel pilihan **ditahan sebagai
+draft** sampai Terapkan ditekan. Batal dan klik di luar panel sama-sama
+membuang draft tanpa memancarkan apa pun. Tanpa penahan ini setiap klik
+pintasan langsung memicu permintaan ke server, padahal user biasanya
+mencoba beberapa pintasan sebelum memutuskan.
+
+Pintasan yang sedang aktif dibaca ulang dari isi draft, bukan disimpan
+terpisah — begitu salah satu tanggal atau jamnya digeser manual,
+sorotannya hilang sendiri.
+
+#### Jam bawaan di `calendarMode="dateTime"`
+
+Saat *tanggalnya* berganti, jam awal disetel ke `00:00:00` dan jam akhir
+ke `23:59:59`. Mengubah jam lewat pemilih waktu tidak mengganti tanggal,
+jadi jam yang sudah disetel user tidak ikut tertimpa.
+
+Ini tidak bisa diserahkan ke prop `rules` milik v-calendar: `rules`
+**mengunci** nilainya, sehingga pemilih jamnya ikut mati. Yang diinginkan
+adalah nilai awal yang masih boleh diubah, jadi penormalannya dikerjakan
+lewat watcher yang membandingkan bagian tanggalnya saja.
 
 **Used in:** Dashboard KPI filter, order list date range filter, chat list date range filter
 
@@ -452,7 +491,7 @@ Module-level components under `src/modules/**/components/` are feature-specific 
 
 **File:** [src/components/common/MultipleSelectCustom.vue](../src/components/common/MultipleSelectCustom.vue)
 
-**Purpose:** Multi-select dropdown with optional search. Selected items render as removable chips inside the input.
+**Purpose:** Multi-select dropdown with search. Selected items render as removable chips — **above** the input by default, or below it with `chipsBelow`.
 
 **Props:**
 | Prop | Type | Required | Default |
@@ -461,13 +500,13 @@ Module-level components under `src/modules/**/components/` are feature-specific 
 | `selected` | `any[]` | No | `[]` |
 | `label` | `string` | No | `''` |
 | `placeholder` | `string` | No | `''` |
-| `isSearch` | `boolean` | No | `false` |
+| `isSearch` | `boolean` | No | `false` — tidak dipakai, pencarian selalu aktif |
 | `error` | `boolean` | No | `false` |
 | `message` | `string` | No | — |
 | `disabled` | `boolean` | No | `false` |
 | `readonly` | `boolean` | No | `false` |
 | `loading` | `boolean` | No | `false` |
-| `withClearData` | `boolean` | No | `false` |
+| `withClearData` | `boolean` | No | `false` — tidak dipakai, tidak ada tombol clear-all |
 | `withMessage` | `boolean` | No | `true` |
 | `messageType` | `'error' \| 'info'` | No | — |
 | `customClass` | `string` | No | `''` |
@@ -476,12 +515,64 @@ Module-level components under `src/modules/**/components/` are feature-specific 
 | `roValue` | `string` | No | `''` |
 | `required` | `boolean` | No | `false` |
 | `isChild` | `any` | No | `false` |
+| `chipsBelow` | `boolean` | No | `false` — chip pindah ke bawah input lewat `order` CSS |
 
 **Emits:** `focus`, `onClick`, `close`, `select`, `mouseleave`, `blur`, `input`, `change`, `update:modelValue`, `addData`, `onRemove`
 
-**Used in:** User management (workspace assignment field), add workspace user modal
+**Used in:** User management (workspace assignment field), add workspace user modal, workspace management, province exception, chat label filter, order filter (`listPesanan`)
 
-**Reusability notes:** Pass selected values as an array of the same value type used in `list[n].value`. The `onRemove` emit provides the item being de-selected.
+**Reusability notes:** `selected` holds the chosen `{ name, value }` objects — the component needs the `name` to draw the chips, so keep the objects and derive ids with `.map(i => i.value)` when building a request. The parent owns the array: `select` emits the whole option (guard against duplicates before pushing) and `onRemove` emits only the `value`.
+
+Chips are drawn from `selected`, never looked up in `list`. A chip therefore keeps its label even when its option is absent from the current list — which is what makes a server-searched option list workable without caching names separately.
+
+The visible option list is a computed of `list` minus `selected` minus the search keyword, so removing a chip puts its option back and a selected option never appears twice.
+
+**Not for server-paged options.** This component loads its whole `list` from the parent and searches it in the browser. The order filter needed checkboxes, a server search and a "muat lebih banyak" button, which is a different widget — see `ProdukFilterSelect` below — so this one was deliberately left alone rather than grown a second mode.
+
+One trap when wiring it: `loading` reaches `InputCustom`, which swaps the whole input for a skeleton. Mid-typing that unmounts the field and throws the caret out, so never drive it from a per-keystroke request.
+
+**Five things the interaction does deliberately.** Each was a defect found while scoping the product filter, and all six consumers carried it:
+
+- **Filtering follows the box contents, not `keyup`,** debounced 300 ms. `keyup` misses a mouse paste, an IME commit and the browser's own clear button — three ways to change the text that left search looking dead.
+- **Typing opens the list, and a click opens rather than toggles.** Clicking to place the caret used to close the list the first click had opened.
+- **`mouseleave` no longer closes the list; blur does.** A list that shrinks as it filters slips out from under the cursor and used to close itself mid-search. Each option holds `mousedown` so the input keeps focus long enough for the click to register, which is what makes blur safe to close on. The handler sits on the options rather than the box around them: on the box it would also cancel a drag of the scrollbar.
+
+---
+
+### ProdukFilterSelect
+
+**File:** [src/modules/pesanan/components/ProdukFilterSelect.vue](../src/modules/pesanan/components/ProdukFilterSelect.vue)
+
+**Purpose:** The order filter's product picker. Checkbox option list loaded page by page from the server, with its own search, plus a panel of selected products that has a second, local search and a Clear All.
+
+**Props:**
+| Prop | Type | Required | Default |
+|---|---|---|---|
+| `options` | `{ name: string, value: any }[]` | No | `[]` |
+| `selected` | `{ name: string, value: any }[]` | No | `[]` |
+| `loading` | `boolean` | No | `false` |
+| `hasMore` | `boolean` | No | `false` |
+| `maxSelected` | `number` | No | `0` (no cap) |
+| `label` | `string` | No | `'Produk'` |
+| `placeholder` | `string` | No | `'Pilih Produk'` |
+| `disabled` | `boolean` | No | `false` |
+
+**Emits:** `search` (keyword, debounced 300 ms, `''` means back to the full list), `loadMore`, `select` (option), `remove` (value), `clear`
+
+**Used in:** Order filter panel (`listPesanan`), as its own section above the date filters
+
+**Reusability notes:** It owns no data — options, loading and `hasMore` all come from the parent, which holds the page number and the request-sequence guard. It is a module component rather than a shared one because only this filter needs the shape; `MultipleSelectCustom` stays as it is.
+
+Four decisions worth keeping:
+
+- **Two searches, on purpose.** The one inside the dropdown goes to the server and reloads the options from page 1. The one in the selected panel is local and only filters the chips. Once dozens of products are picked, finding one among your own picks is a different job from finding a new product.
+- **The trigger shows a summary, not a search box.** One box cannot both display "7 Produk Dipilih" and hold a keyword without the two erasing each other, which is why the keyword lives inside the dropdown.
+- **"Muat lebih banyak" is a button, not scroll-to-bottom.** With hundreds of products, loading on scroll makes it hard to stop where you meant to.
+- **Options are not removed once picked.** They stay in the list with the box ticked, so unticking is possible without hunting for the chip. At `maxSelected`, unticked rows are disabled rather than silently ignoring the click.
+
+The dropdown does not reuse the global `.dropdown-custom`, whose `max-height` is 100px. It keeps its own 260px scroll area, still below the height of one page of options so the list owns its scrolling instead of handing it to the modal.
+- **Selecting does not close the list.** This is a multi-select; closing on every pick meant reopening once per item. Chips sit **above** the input for the same reason — the floating list covers whatever is below it, so a chip added below would be hidden exactly while the list stays open.
+- **The dropdown is 200px tall, not the global 100px.** Three visible rows is not enough for lists of dozens. The number stays below the height of a long list on purpose: a dropdown taller than its content has no scrollbar of its own, so the wheel scrolls the modal behind it and any load-more that reads the list's scroll position never fires.
 
 ---
 
@@ -580,12 +671,29 @@ Module-level components under `src/modules/**/components/` are feature-specific 
 | `roValue` | `string` | No | `''` |
 | `required` | `boolean` | No | `false` |
 | `isChild` | `any` | No | `false` |
+| `hasMore` | `boolean` | No | `false` |
+| `optionsLoading` | `boolean` | No | `false` |
 
-**Emits:** `focus`, `onClick`, `close`, `select`, `mouseleave`, `blur`, `input`, `change`, `update:modelValue`, `addData`, `onRemove`, `findExternal`
+**Emits:** `focus`, `onClick`, `close`, `select`, `mouseleave`, `blur`, `input`, `change`, `update:modelValue`, `addData`, `onRemove`, `findExternal`, `loadMore`
 
 **v-model:** `modelValue`
 
 **Used in:** Product selection, variant selection, payment method, province/city/district cascades, role selection, workspace WABA selector — across chat, order, product, and settings pages.
+
+**Server-paged options.** `isFindExternal` already hands the typed keyword to the parent instead of filtering locally; `hasMore` adds a "Muat lebih banyak" row under the options and emits `loadMore` when it is clicked. A button rather than scroll-to-bottom: with hundreds of options, loading on scroll makes it hard to stop where you meant to. `optionsLoading` draws a "Memuat..." row — do **not** use `loading` for that, since it reaches `InputCustom`, which swaps the whole input for a skeleton and throws the caret out mid-typing.
+
+`isFindExternal` also widens the dropdown to 220px tall, since the global `.dropdown-custom` caps at 100px — three rows, which is not a list you can search through. The number stays below the height of one page of options on purpose: a dropdown taller than its content has no scrollbar of its own and hands its scrolling to whatever is behind it.
+
+**Searching is `isCombobox`, not `isSearch`.** `isSearch` is declared but read nowhere — passing it does nothing. The typeable input, and therefore search, is gated on `isCombobox`; without it the input is `readonly`. A non-existent `is-search-internal` attribute was passed in both order edit modals and silently did nothing.
+
+Four things the combobox path does deliberately:
+
+- **Filtering follows the box contents, not `keyup`.** `keyup` misses a mouse paste, an IME commit and the browser's own clear button — three ways to change the text that left search looking dead.
+- **Typing always opens the list.** A filtered result that stays hidden is the same thing as search not working.
+- **A click opens; it does not toggle.** Clicking a combobox to place the caret used to close the list that the first click had opened.
+- **`mouseleave` closes the list only when it is not a combobox.** While typing, a list that shrinks as it filters slips out from under the cursor and closes itself.
+
+The dropdown holds `mousedown` so the input keeps focus long enough for the item click to register; blur then closes the list and puts the selected label back, so a keyword nobody picked never sits in the box looking like the stored value.
 
 **Reusability notes:** The most versatile select in the project. Use `isFindExternal: true` when the option list is server-searched (not fully loaded); the `findExternal` emit carries the search keyword. Use `isAllowAdd: true` when the user can create a new option inline.
 
@@ -667,6 +775,12 @@ Module-level components under `src/modules/**/components/` are feature-specific 
 
 **Purpose:** Advanced data table with sortable column headers, optional row checkboxes, search, search-by-category, per-page selector, and pagination. Column definitions include a `slot` name for custom cell rendering.
 
+`columnInterface`: `{ label, fieldName, isSortable, class?, hint? }`. `hint`
+dirender sebagai atribut `title` pada header — tooltip bawaan peramban,
+tanpa komponen tambahan. Kolom yang tidak memberinya tidak merender atribut
+itu sama sekali. Dipakai daftar produk untuk menerangkan arti kolom
+Sudah Dibayar dan Rasio Bayar.
+
 **Props:**
 | Prop | Type | Required | Default |
 |---|---|---|---|
@@ -680,15 +794,31 @@ Module-level components under `src/modules/**/components/` are feature-specific 
 | `isWithCheckbox` | `boolean` | No | `false` |
 | `isWithTableAction` | `boolean` | No | `true` |
 | `isOverflowX` | `boolean` | No | `false` |
+| `isCentered` | `boolean` | No | `false` — rata tengah untuk seluruh isi tabel |
 | `isWithSearchCategory` | `boolean` | No | `false` |
 | `searchCategory` | `{ name: string, value: string }` | No | `{ name: 'Semua', value: '' }` |
 | `searchCategoryList` | `any[]` | No | `[]` |
+| `isInfinite` | `boolean` | No | `false` |
+| `isLoadingMore` | `boolean` | No | `false` |
+| `isLoadMoreError` | `boolean` | No | `false` |
 
-**Emits:** `setShow`, `setPage`, `setSort`, `setSelectAll`, `setSelect`, `search`, `setSearchCategory`
+**Emits:** `setShow`, `setPage`, `setSort`, `setSelectAll`, `setSelect`, `search`, `setSearchCategory`, `loadMore`
 
 **Used in:** Products list, orders list, abandoned cart list, user management list, workspace list, warehouse list, domain list, template list, WhatsApp list
 
-**Reusability notes:** Cell customisation uses named slots matching `column.slot`. This is the primary list table used across all modules. `TableCustom` (below) is a simpler, older variant.
+**Infinite scroll (`isInfinite`).** Opt-in, because a dozen other lists use this table and must keep their numbered pages. When on, the numbered footer is not rendered and a sentinel row is drawn below the last row; an `IntersectionObserver` on it emits `loadMore` while `pagination.page < pagination.totalPage`.
+
+Three details that are easy to get wrong and are deliberate here:
+
+- **The observer is re-attached after every load, not left running.** `IntersectionObserver` only reports *changes* in intersection. If the sentinel is still on screen after rows are appended — a tall screen, few rows — no second callback ever arrives and the list stalls halfway. `observe()` always delivers one initial notification, so re-attaching is how "is it still visible?" gets re-asked without polling. This is also what makes a short first page keep loading until the viewport is full, the thing `ChatList` has to do by hand with `fillViewport()` plus a `resize` listener.
+- **`loading` and `isLoadingMore` are separate.** `loading` renders in place of every row, which is right for a reset and fatal for page two. `isLoadingMore` renders inside the sentinel instead.
+- **A failed page stops the observer.** `isLoadMoreError` detaches it and swaps the sentinel for a "Coba Lagi" button. Without that, a failing request repeats immediately and keeps repeating for as long as the sentinel stays visible.
+
+**Exposed:** `resetSelection()` — row selection lives inside this component and is only dropped by actions that pass through it; a parent that reloads the list on its own must call this, or stale ticks stay on rows that are no longer the same records.
+
+Row keys use `item.id` rather than the index: with rows appended rather than replaced, index keys make Vue reuse the wrong row and the checkboxes follow the wrong record.
+
+**Reusability notes:** Cell customisation uses named slots matching `column.slot`. This is the primary list table used across all modules. `TableCustom` (below) is a simpler, older variant. Header cells are always centred; `isCentered` centres the body cells to match (dipakai di Pesanan, Abandoned Cart, dan Produk). Isi slot yang dibungkus flex perlu `align-items-center` sendiri, karena `text-align` tidak mengatur posisi kotak flex item.
 
 ---
 

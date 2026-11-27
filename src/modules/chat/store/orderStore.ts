@@ -13,6 +13,13 @@ export const useOrderStore = defineStore('orderStore', {
         const response = await getData('api_url', `/order/${orderId}`);
         return response.data;
       } catch (err: any) {
+        // Sebelumnya satu-satunya store yang gagal tanpa suara: tidak ada
+        // toast, dan errorHelper mengembalikan objek sehingga blok catch di
+        // pemanggilnya pun tidak pernah jalan.
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Gagal memuat detail pesanan',
+          'danger'
+        );
         return errorHelper(err);
       } finally {
         this.loading = false;
@@ -24,6 +31,10 @@ export const useOrderStore = defineStore('orderStore', {
         const response = await getData('api_url', `/order/${orderId}/logs`);
         return response.data;
       } catch (err: any) {
+        useAlertStore().setAlert(
+          err.response?.data?.message || 'Gagal memuat histori pesanan',
+          'danger'
+        );
         return errorHelper(err);
       } finally {
         this.loading = false;

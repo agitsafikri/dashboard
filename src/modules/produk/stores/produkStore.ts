@@ -1,4 +1,5 @@
 import { errorHelper, getData, postData } from '~/apiConfig/method';
+import { appendUniqueById } from '~/functions/tableHelper';
 
 const alertStore = useAlertStore();
 const prefix = 'produk';
@@ -91,14 +92,60 @@ export const useProdukStore = defineStore('produkStore', {
     resetInfo() {
       this.info = initInfoProduk();
     },
-    async onIndex(params: any): Promise<any> {
+    /**
+     * @param append menyambung ke daftar yang sudah ada (gulir tanpa henti)
+     *   alih-alih menggantinya.
+     */
+    async onIndex(params: any, append = false): Promise<any> {
       try {
         const response: any = await getData('api_url', `${prefix}`, params);
-        this.items = response.data.data.content;
-        alertStore.setAlert(response.data.message, 'success');
+        const content = response.data.data.content;
+
+        this.items = append
+          ? appendUniqueById(this.items, content)
+          : content;
+
+        // Tanpa toast sukses: satu daftar kini bisa memanggil ini berkali-kali
+        // sambil user menggulir, dan toastnya akan beruntun.
         return response.data;
       } catch (err: any) {
         alertStore.setAlert(err.response?.data?.message || 'Jaringan Bermasalah', 'danger');
+        return errorHelper(err);
+      }
+    },
+    /**
+     * Satu halaman opsi produk untuk filter pesanan, dengan pencarian nama.
+     *
+     * Sengaja tidak menyentuh `availableProducts`: state itu dipakai modal
+     * ubah pesanan dan ubah abandoned cart yang memuat seluruh produk
+     * sekaligus lewat `onList()`. Menimpanya dengan satu halaman hasil
+     * pencarian akan membuat produk yang sedang dipilih di modal itu lenyap
+     * dari daftarnya.
+     */
+    async onDropdownPage(params: {
+      workspaceId: string;
+      search?: string;
+      page?: number;
+      limit?: number;
+    }): Promise<any> {
+      try {
+        const response: any = await getData(
+          'api_url',
+          `${prefix}/list-dropdown`,
+          {
+            workspaceId: params.workspaceId,
+            ...(params.search ? { search: params.search } : {}),
+            page: params.page ?? 1,
+            limit: params.limit ?? 20,
+          }
+        );
+
+        return response.data;
+      } catch (err: any) {
+        alertStore.setAlert(
+          err.response?.data?.message || 'Jaringan Bermasalah',
+          'danger'
+        );
         return errorHelper(err);
       }
     },

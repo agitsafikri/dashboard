@@ -21,6 +21,11 @@
 .text-dcr-overline {
   @include textDecoration(overline);
 }
+// Bukan lewat mixin: textDecoration selalu menuliskan style, tebal dan
+// warna, sedangkan `none` tidak boleh diikuti ketiganya.
+.text-dcr-none {
+  text-decoration: none;
+}
 
 // text transform
 @each $value in capitalize, uppercase, lowercase {

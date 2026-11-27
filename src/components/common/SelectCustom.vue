@@ -29,6 +29,14 @@ interface propsInterface {
   isFindExternal?: boolean;
   isAllowAdd?: boolean;
   modelValue?: string;
+  /** masih ada halaman opsi berikutnya (daftar yang dipasok server) */
+  hasMore?: boolean;
+  /**
+   * Sedang memuat opsi. Sengaja terpisah dari `loading`: `loading` menukar
+   * seluruh input dengan skeleton, yang di tengah pengetikan membongkar
+   * elemennya dan melempar fokus user keluar.
+   */
+  optionsLoading?: boolean;
 }
 const props = withDefaults(defineProps<propsInterface>(), {
   roValue: '',
@@ -51,6 +59,8 @@ const props = withDefaults(defineProps<propsInterface>(), {
   isFindExternal: false,
   isAllowAdd: false,
   modelValue: '',
+  hasMore: false,
+  optionsLoading: false,
 });
 
 const emits = defineEmits([
@@ -66,12 +76,20 @@ const emits = defineEmits([
   'addData',
   'onRemove',
   'findExternal',
+  'loadMore',
 ]);
 
 const searchValue = ref('');
 const filterredList: Ref<listInterface[]> = ref([]);
 const typingTimer: any = ref(null);
 const showDropdown = ref(false);
+
+/**
+ * Penanda supaya isi kotak yang datang dari pilihan terpilih tidak
+ * disalahartikan sebagai ketikan user — tanpa ini setiap pilihan yang
+ * masuk akan membuka daftar dan menyaringnya dengan namanya sendiri.
+ */
+let isSyncingRoValue = false;
 
 const clearTime = () => {
   if (typingTimer.value) {
@@ -81,22 +99,21 @@ const clearTime = () => {
 
 const onSearch = (value: string) => {
   if (!value) return (filterredList.value = props.list!);
-  searchValue.value = value;
+
   if (props.isFindExternal) {
     emits('findExternal', value);
-  } else {
-    filterredList.value = props.list!.filter((item: any) =>
-      item.name.toLowerCase().includes(value.toLowerCase())
-    );
+    return;
   }
-};
 
-const handleTimer = (value: string) => {
-  emits('update:modelValue', value);
-  clearTime();
-  typingTimer.value = setTimeout(() => {
-    onSearch(value);
-  }, 500);
+  const keyword = value.toLowerCase();
+  // Sebagian daftar hanya punya value (dropdown merender value sebagai
+  // label bila name kosong); tanpa cadangan ini item seperti itu melempar
+  // saat disaring.
+  filterredList.value = props.list!.filter((item: any) =>
+    String(item?.name ?? item?.value ?? '')
+      .toLowerCase()
+      .includes(keyword)
+  );
 };
 const selectData = (e: any) => {
   showDropdown.value = false;
@@ -104,6 +121,18 @@ const selectData = (e: any) => {
 };
 const blur = (e: any) => {
   emits('blur', e);
+
+  if (!props.isCombobox) return;
+
+  showDropdown.value = false;
+  // Kata kunci yang tidak jadi dipilih dikembalikan ke nilai terpilih.
+  // Dibiarkan, kotaknya menampilkan "kao" seolah itulah produk yang
+  // tersimpan, padahal form masih memegang pilihan lama.
+  isSyncingRoValue = true;
+  searchValue.value = props.roValue ?? '';
+  nextTick(() => {
+    isSyncingRoValue = false;
+  });
 };
 
 watch(
@@ -117,10 +146,38 @@ watch(
 watch(
   () => props.roValue,
   () => {
-    searchValue.value = props.roValue;
+    isSyncingRoValue = true;
+    searchValue.value = props.roValue ?? '';
+    nextTick(() => {
+      isSyncingRoValue = false;
+    });
   },
   { immediate: true }
 );
+
+/**
+ * Penyaringan mengikuti isi kotaknya, bukan event keyup. keyup melewatkan
+ * tempel lewat mouse, perubahan dari IME, dan tombol hapus bawaan
+ * peramban — tiga cara yang membuat pencarian terasa mati padahal
+ * teksnya berubah.
+ */
+watch(searchValue, (value) => {
+  if (!props.isCombobox || isSyncingRoValue) return;
+
+  emits('update:modelValue', value);
+  // Mengetik selalu membuka daftarnya: hasil saringan yang tersembunyi
+  // sama saja dengan pencarian yang tidak bekerja.
+  showDropdown.value = true;
+
+  clearTime();
+  typingTimer.value = setTimeout(() => onSearch(value), 300);
+});
+
+watch(showDropdown, (isOpen) => {
+  // Dibuka ulang selalu menampilkan daftar penuh, bukan sisa saringan
+  // pencarian sebelumnya.
+  if (isOpen && props.isCombobox) filterredList.value = props.list!;
+});
 </script>
 
 <template>
@@ -145,24 +202,39 @@ watch(
     :required="required"
     :field-id="fieldId"
     :field-name="fieldName"
-    @click.prevent="readonly || disabled ? '' : (showDropdown = !showDropdown)"
-    @blur="blur"
-    @keyup="handleTimer(searchValue)">
+    @click.prevent="
+      readonly || disabled
+        ? ''
+        : (showDropdown = isCombobox ? true : !showDropdown)
+    "
+    @blur="blur">
     <template #suffix-icon="{ class: cls }" v-if="!showDropdown">
       <menuDown :class="cls" />
     </template>
     <template #suffix-icon="{ class: cls }" v-else>
       <menuUp :class="cls" />
     </template>
+    <!-- mousedown ditahan supaya input tidak kehilangan fokus sebelum klik
+         item terbaca; blur yang menutup daftar jadi tidak mendahului
+         pilihannya. Menutup lewat mouseleave hanya untuk mode non-combobox:
+         saat mengetik, daftar yang menyusut karena tersaring akan lepas
+         dari bawah kursor dan menutup dirinya sendiri. -->
     <div
       v-if="showDropdown"
       class="dropdown-custom"
+      :class="{ 'is-server-list': isFindExternal }"
       :style="label ? 'margin-top: 4rem' : ''"
-      @mouseleave="showDropdown = false">
+      @mouseleave="isCombobox ? null : (showDropdown = false)">
       <div
-        v-if="isAllowAdd && searchValue && filterredList.length === 0"
+        v-if="optionsLoading && filterredList.length === 0"
+        class="no-data">
+        Memuat...
+      </div>
+      <div
+        v-else-if="isAllowAdd && searchValue && filterredList.length === 0"
         class="dropdown-item"
         :class="searchValue === selected ? 'selected' : ''"
+        @mousedown.prevent
         @click.prevent="
           selectData({
             name: searchValue,
@@ -183,6 +255,7 @@ watch(
         :ref="`data-item-${index}`"
         class="dropdown-item"
         :class="data.value === selected ? 'selected' : ''"
+        @mousedown.prevent
         @click.prevent="
           selectData({
             ...data,
@@ -191,6 +264,49 @@ watch(
         ">
         {{ data.name ? data.name : data.value }}
       </div>
+      <div
+        v-if="optionsLoading && filterredList.length > 0"
+        class="no-data">
+        Memuat...
+      </div>
+      <!-- Tombol, bukan gulir sampai dasar: daftarnya bisa ratusan dan
+           pemuatan otomatis membuat user sulit berhenti di tempat yang ia
+           mau. mousedown ditahan supaya input tidak kehilangan fokus
+           sebelum kliknya terbaca. -->
+      <div
+        v-else-if="hasMore"
+        class="dropdown-more"
+        @mousedown.prevent
+        @click.prevent="emits('loadMore')">
+        Muat lebih banyak
+      </div>
     </div>
   </InputCustom>
 </template>
+
+<style lang="scss" scoped>
+/*
+ * .dropdown-custom global dibatasi max-height 100px — tiga baris. Cukup
+ * untuk daftar pendek yang dimuat sekaligus, tapi tidak untuk daftar yang
+ * dipasok server halaman demi halaman.
+ *
+ * Tingginya tetap dijaga di bawah tinggi satu halaman opsi: daftar yang
+ * lebih pendek dari batas ini tidak punya scroll sendiri, dan gulirannya
+ * jatuh ke elemen di belakangnya.
+ */
+.dropdown-custom.is-server-list {
+  max-height: 220px;
+  overscroll-behavior: contain;
+}
+
+.dropdown-more {
+  padding: 0.5rem 1rem;
+  text-align: center;
+  font-weight: bold;
+  cursor: pointer;
+
+  &:hover {
+    background-color: rgba(0, 0, 0, 0.04);
+  }
+}
+</style>

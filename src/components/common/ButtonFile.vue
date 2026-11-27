@@ -136,7 +136,7 @@ function resetFile() {
 
         <p
           class="fw-bold"
-          :class="props.error ? 'color-danger' : 'color-primary'">
+          :class="props.error ? 'danger' : 'primary'">
           Upload
         </p>
 
@@ -190,7 +190,7 @@ function resetFile() {
         class="bg-secondary-dark radius-2 p-2-y p-16-x d-flex align-items-center m-4-top h-min-32"
         :class="`${props.height !== 0 ? `h-${props.height}` : ''}`">
         <p
-          :class="` ${props.disabled ? 'color-secondary' : 'color-primary'}  fw-bold word-break-break-all`">
+          :class="` ${props.disabled ? 'neutral-900' : 'primary'}  fw-bold word-break-break-all`">
           {{ data.file.name }}
         </p>
 
@@ -203,7 +203,7 @@ function resetFile() {
       </div>
 
       <div v-if="props.withError && !props.loading" class="m-4-left">
-        <p class="color-danger" :class="props.error ? '' : 'opacity-0'">
+        <p class="danger" :class="props.error ? '' : 'opacity-0'">
           {{ props.errorMsg }}
         </p>
       </div>

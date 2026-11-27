@@ -51,6 +51,8 @@ Guards are evaluated on every route change in [src/auth.ts](../src/auth.ts):
 | `ADMIN` | Dashboard, Produk, Pesanan, Chat (group) |
 | `CUSTOMER_SERVICE` | Dashboard, Produk, Pesanan, Chat (group) |
 
+Menu yang sama belum tentu berarti aksi yang sama. `CUSTOMER_SERVICE` dapat membuka Produk dan Pesanan, tetapi tidak dapat menambah, mengubah, menduplikat, atau menghapus produk, dan tidak dapat mengubah status pesanan menjadi `DELETE` atau menghapus abandoned cart. Rinciannya ada di [business-modules.md](./business-modules.md) bagian Produk dan Pesanan.
+
 The **Chat** menu is a collapsible parent group with three sub-menu items:
 - **Inbox** → `/chat` (route: `chat`)
 - **Template Chat** → `/template-chat` (route: `template-chat`)
@@ -196,6 +198,15 @@ Browser loads app
         ├── onIndex() fetches orders with filters
         │     params: page, limit, workspaceId, search, searchBy, status,
         │             jenisPembayaran, statusEkspor, date ranges, location filters
+        ├── "Filter" modal (multi-select)
+        │     ├── Provinsi / Kota / Kecamatan / Status / Jenis Pembayaran:
+        │     │     MultipleSelectCustom, pilihan tampil sebagai chip
+        │     ├── Kota aktif hanya bila provinsi tepat 1; kecamatan hanya bila
+        │     │     kota tepat 1. Di luar itu dinonaktifkan DAN dikosongkan,
+        │     │     dengan pesan info pada field-nya
+        │     ├── Status Ekspor tetap pilihan tunggal (opsi "Semua")
+        │     ├── "Reset Filter" mengosongkan kelima filter lalu memuat ulang
+        │     └── "Terapkan" → request.page = 1 → onIndex()
         ├── onGetStatus() loads status filter options
         ├── fetchProvinces() for location filter
         │
@@ -213,6 +224,8 @@ Browser loads app
         ├── Row action: Bulk update status → pesananStore.onUpdateBulk([{id, status}])
         │
         ├── "Export" button → pesananStore.onExport(filters) → downloads Pesanan.xlsx
+        │     memakai param filter yang sama dengan list; bila gagal, pesan error
+        │     dibaca dari blob dan tidak ada file yang diunduh
         │
         └── "Abandoned Cart" tab/link → router.push({ name: 'abandoned-cart' })
 
@@ -306,7 +319,7 @@ Browser loads app
   │     │     ├── Reply — sets repliedMessageId before send
   │     │     ├── File attachment (multi — up to 10 images, or 1 document)
   │     │     │     ├── picking files appends to the list (never replaces)
-  │     │     │     ├── client validation: accepted type, ≤ 10 MB, no doc+image mix
+  │     │     │     ├── client validation: accepted type, ≤ 10 MB, one video/audio/doc at a time
   │     │     │     └── preview strip with per-item remove + n/10 counter
   │     │     ├── Send message → chatStore.uploadChatFiles(files) (3 parallel)
   │     │     │     ├── any upload failed → nothing is sent, composer kept intact

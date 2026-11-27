@@ -11,6 +11,8 @@ export interface columnInterface {
   fieldName: string;
   isSortable: boolean;
   class?: string;
+  /** Keterangan tambahan, muncul sebagai tooltip bawaan peramban di header. */
+  hint?: string;
 }
 interface paginationInterface {
   page: number;
@@ -30,9 +32,19 @@ interface propsInterface {
   isWithCheckbox?: boolean;
   isWithTableAction?: boolean;
   isOverflowX?: boolean;
+  isCentered?: boolean;
   isWithSearchCategory?: boolean;
   searchCategory?: { name: string; value: string };
   searchCategorylist?: any[];
+  /**
+   * Mode gulir tanpa henti. Sengaja opt-in: ada belasan daftar lain yang
+   * memakai komponen ini dan tetap harus bernomor halaman.
+   */
+  isInfinite?: boolean;
+  /** memuat halaman lanjutan — berbeda dari `loading` yang mengosongkan tabel */
+  isLoadingMore?: boolean;
+  /** halaman lanjutan terakhir gagal dimuat */
+  isLoadMoreError?: boolean;
 }
 
 const props = withDefaults(defineProps<propsInterface>(), {
@@ -52,9 +64,13 @@ const props = withDefaults(defineProps<propsInterface>(), {
   isWithCheckbox: false,
   isWithTableAction: true,
   isOverflowX: false,
+  isCentered: false,
   isWithSearchCategory: false,
   searchCategory: () => ({ name: 'Semua', value: '' }),
   searchCategoryList: () => [],
+  isInfinite: false,
+  isLoadingMore: false,
+  isLoadMoreError: false,
 });
 
 const emits = defineEmits([
@@ -65,6 +81,7 @@ const emits = defineEmits([
   'setSelect', // emit array id terpilih saat pilih row
   'search',
   'setSearchCategory',
+  'loadMore',
 ]);
 const searchValue = ref('');
 const typingTimer: any = ref(null);
@@ -153,6 +170,52 @@ const isAllSelected = computed(() => {
   );
 });
 
+const hasMore = computed(
+  () => props.pagination.page < props.pagination.totalPage
+);
+
+const sentinelRef = ref<HTMLElement | null>(null);
+let observer: IntersectionObserver | null = null;
+
+const requestMore = () => {
+  // Penjagaan ganda: pemanggil juga menjaga, tapi observer bisa menyala
+  // tepat saat daftar sedang direset dan pagination masih nilai lama.
+  if (!props.isInfinite || props.loading || props.isLoadingMore) return;
+  if (!hasMore.value) return;
+  // Setelah gagal, pemuatan berikutnya hanya boleh dari tombol. Observer
+  // yang dibiarkan menyala akan langsung memanggil ulang selama sentinel
+  // masih terlihat — permintaan gagal beruntun tanpa henti.
+  if (props.isLoadMoreError) return;
+
+  emits('loadMore');
+};
+
+/**
+ * Dipasang ulang, bukan dibiarkan hidup, setiap kali pemuatan selesai.
+ * IntersectionObserver hanya memberi kabar saat perpotongan *berubah*:
+ * kalau sentinel tetap terlihat setelah data bertambah — layar tinggi,
+ * datanya sedikit — tidak akan ada kabar kedua dan daftar berhenti di
+ * tengah jalan. observe() selalu mengirim satu kabar awal, jadi memasang
+ * ulang adalah cara memeriksa "apakah masih terlihat?" tanpa polling.
+ */
+const observeSentinel = () => {
+  observer?.disconnect();
+  observer = null;
+
+  const el = sentinelRef.value;
+  if (!props.isInfinite || !el || props.isLoadMoreError) return;
+
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) requestMore();
+    },
+    // Diminta sedikit sebelum benar-benar sampai di dasar supaya
+    // sambungan antarhalaman tidak terasa patah.
+    { rootMargin: '200px' }
+  );
+  observer.observe(el);
+};
+
 const onSetSearchCategory = (data: any) => {
   searchCategoryValue.value = data.value;
   searchCategoryName.value = data.name;
@@ -180,6 +243,35 @@ watch(
   },
   { immediate: true }
 );
+
+watch(
+  () => [
+    props.loading,
+    props.isLoadingMore,
+    props.isLoadMoreError,
+    props.listData.length,
+  ],
+  async () => {
+    if (!props.isInfinite) return;
+
+    // Menunggu DOM selesai: baris baru harus sudah terpasang sebelum
+    // posisi sentinel diukur ulang.
+    await nextTick();
+    observeSentinel();
+  }
+);
+
+onMounted(observeSentinel);
+onUnmounted(() => observer?.disconnect());
+
+/**
+ * Pilihan baris hidup di dalam komponen ini dan hanya dilepas oleh aksi
+ * yang lewat sini (cari, sort, ganti halaman). Daftar yang dibaca ulang
+ * dari luar — setelah hapus, duplikat, atau ubah status massal — tidak
+ * melewatinya, sehingga centang lama tertinggal di baris yang sudah bukan
+ * baris yang sama. Pemanggil melepasnya lewat ref.
+ */
+defineExpose({ resetSelection: resetSelectedRows });
 </script>
 
 <template>
@@ -212,7 +304,11 @@ watch(
     </div>
   </div>
   <div class="table-container" :class="{ 'overflow-x-auto': isOverflowX }">
-    <table class="table-custom w-min-p-100">
+    <!-- perataan diwariskan ke th & td sekaligus, supaya isi kolom selalu
+         sejajar dengan judulnya -->
+    <table
+      class="table-custom w-min-p-100"
+      :class="{ 'text-align-center': isCentered }">
       <thead v-if="isWithHeader">
         <th v-for="(column, index) in columns" :key="'column-' + index">
           <div
@@ -228,7 +324,9 @@ watch(
           <div
             class="d-flex align-items-center justify-content-center gap-4"
             v-else>
-            <span>{{ column.label }}</span>
+            <!-- `title` hanya muncul kalau kolomnya memberi `hint`; kolom lama
+                 tidak punya properti itu dan atributnya tidak dirender. -->
+            <span :title="column.hint">{{ column.label }}</span>
             <div
               class="sort-icon d-flex align-items-center cursor-pointer"
               v-if="column.isSortable">
@@ -275,7 +373,10 @@ watch(
             </div>
           </td>
         </tr>
-        <tr v-else v-for="(item, index) in listData" :key="'row-' + index">
+        <!-- key memakai id: saat daftar bertambah dari gulir tanpa henti,
+             key berbasis index membuat Vue memakai ulang baris yang salah
+             (checkbox ikut tertukar). -->
+        <tr v-else v-for="(item, index) in listData" :key="item.id ?? 'row-' + index">
           <template v-for="c in columns" :key="`column-${c}`">
             <td :data-label="c.label" :class="c.class">
               <slot :name="c.fieldName" :row="item" :index="index">
@@ -296,11 +397,47 @@ watch(
           </template>
         </tr>
       </tbody>
+      <tfoot v-if="isInfinite && !loading && listData.length > 0">
+        <tr v-if="hasMore" ref="sentinelRef">
+          <td :colspan="columns.length" class="p-16-y">
+            <div
+              class="d-flex align-items-center justify-content-center gap-8"
+              v-if="isLoadMoreError">
+              <span class="fz-px-12 neutral-500">
+                Gagal memuat data berikutnya.
+              </span>
+              <ButtonCustom
+                type="text"
+                color="primary"
+                @click="emits('loadMore')">
+                <span class="fz-px-12">Coba Lagi</span>
+              </ButtonCustom>
+            </div>
+            <div
+              class="d-flex align-items-center justify-content-center gap-8"
+              v-else>
+              <div class="spinner w-20 h-20" v-if="isLoadingMore" />
+              <span class="fz-px-12 neutral-500">
+                {{ isLoadingMore ? 'Memuat data...' : 'Gulir untuk memuat lagi' }}
+              </span>
+            </div>
+          </td>
+        </tr>
+        <tr v-else>
+          <td :colspan="columns.length" class="p-16-y">
+            <div class="d-flex align-items-center justify-content-center">
+              <span class="fz-px-12 neutral-500">
+                Semua data sudah ditampilkan
+              </span>
+            </div>
+          </td>
+        </tr>
+      </tfoot>
     </table>
   </div>
   <div
     class="pagination d-flex justify-content-space-between fz-px-14 m-16-top"
-    v-if="isWithFooter && listData.length > 0 && !loading">
+    v-if="isWithFooter && !isInfinite && listData.length > 0 && !loading">
     <div class="show-control d-flex align-items-center">
       <div class="show-label">Menampilkan</div>
       <div class="show-select m-4-x">

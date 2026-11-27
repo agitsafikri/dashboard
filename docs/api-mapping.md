@@ -96,11 +96,14 @@ agent?:       string
 keyword?:     string
 statusOrder?: string
 statusPesan?: string
-startDate?:   string
-endDate?:     string
+jenisPembayaran?: string  — BANK_TRANSFER | COD (pilihan tunggal)
+startDate?:   string      — "YYYY-MM-DD 00:00"
+endDate?:     string      — "YYYY-MM-DD 23:59"
 isUnread?:    boolean
 labelId?:     number[]   (repeatable, e.g. labelId=1&labelId=2 — OR filter; see note below)
 ```
+
+> **`jenisPembayaran`** memakai enum `JenisPembayaran` yang sama dengan `GET /order` — nilainya `BANK_TRANSFER`, bukan label tampilannya. Jangan tertukar dengan `pembayaran[].tipe` pada produk, yang memang berisi string `'Bank Transfer'` baik saat dibaca maupun dikirim.
 
 **Response `data`** — Spring Page object
 ```json
@@ -637,17 +640,23 @@ limit:             number
 workspaceId:       any
 search?:           string
 searchBy?:         string (orderCode | namaProduk)
-idProvinsi?:       any
-idKota?:           any
-idKecamatan?:      any
-status?:           PAID | UNPAID | CANCELLED
-jenisPembayaran?:  BANK_TRANSFER | COD
-statusEkspor?:     boolean
+idProvinsi?:       string — id dipisah koma, mis. "32,33"
+idKota?:           string — id dipisah koma; hanya saat idProvinsi berisi 1 nilai
+idKecamatan?:      string — id dipisah koma; hanya saat idKota berisi 1 nilai
+status?:           string — PAID | UNPAID | CANCELLED, dipisah koma
+jenisPembayaran?:  string — BANK_TRANSFER | COD, dipisah koma
+statusEkspor?:     boolean (pilihan tunggal)
 tanggalAwalPaid?:  string
 tanggalAkhirPaid?: string
 tanggalAwalOrder?: string
 tanggalAkhirOrder?: string
 ```
+
+Lima filter pertama bersifat multi-nilai. Frontend merakitnya lewat
+`buildOrderFilterParams()` di `listPesanan.vue`: array di-`join(',')` lalu key
+yang kosong dibuang, karena serialisasi bawaan axios akan menghasilkan
+`status[]=` yang tidak dibaca backend. Nilai di dalam satu filter bersifat OR,
+antar filter AND.
 
 **Response `data`** — Spring Page object
 ```json
@@ -747,19 +756,25 @@ Mapped client-side to `[{ name: string, value: string }]`
 **Request (query params)**
 ```
 workspaceId:       any
-idProvinsi?:       any
-idKota?:           any
-idKecamatan?:      any
-status?:           string
-jenisPembayaran?:  string
-statusEkspor?:     boolean
+idProvinsi?:       string — id dipisah koma
+idKota?:           string — id dipisah koma
+idKecamatan?:      string — id dipisah koma
+status?:           string — dipisah koma
+jenisPembayaran?:  string — dipisah koma
+statusEkspor?:     boolean (pilihan tunggal)
 tanggalAwalPaid?:  string
 tanggalAkhirPaid?: string
 tanggalAwalOrder?: string
 tanggalAkhirOrder?: string
 ```
 
-**Response** — binary blob (`application/xlsx`). Downloaded client-side as `Pesanan.xlsx`
+Memakai `buildOrderFilterParams()` yang sama dengan `GET /order`, hanya tanpa
+`page`/`limit`, supaya isi file selalu sama dengan yang tampil di list.
+
+**Response** — binary blob (`application/xlsx`). Downloaded client-side as `Pesanan.xlsx`.
+Saat gagal (400) body error ikut diterima sebagai `Blob`, jadi `onExport()`
+membacanya dengan `blob.text()` + `JSON.parse` sebelum menampilkan pesannya,
+dan `exportData()` tidak mengunduh apa pun.
 
 ---
 
@@ -838,15 +853,33 @@ search?:     string
 |---|---|
 | **Module** | Produk |
 | **Store** | `useProdukStore` → `onIndex()` |
-| **Used in** | `src/modules/produk/components/ListProduk.vue`, `src/pages/chat/tambah-pesanan/index.vue`, `src/pages/chat/edit-pesanan/index.vue` |
+| **Used in** | `src/modules/produk/components/ListProduk.vue` |
+
+Halaman chat tidak lagi memanggil endpoint ini; keduanya memakai
+`GET /produk/list-dropdown` lewat `onDropdownPage()`.
 
 **Request (query params)**
 ```
-page:        number
-limit:       number
-workspaceId: any
-search?:     string
+page:              number
+limit:             number
+workspaceId:       any
+search?:           string
+tanggalAwalOrder?: string   // "YYYY-MM-DD 00:00:00"
+tanggalAkhirOrder?: string  // "YYYY-MM-DD 23:59:59"
 ```
+
+Kedua tanggal hanya mengubah `totalOrder`, `totalDibayar`, `totalTerjual`,
+dan `rasioDibayar`. Isi `content[]`, urutannya, dan `totalPages` tidak
+terpengaruh — produk tanpa order pada periode itu tetap tampil dengan `0`.
+
+Patokannya tanggal order masuk, bukan tanggal bayar: order yang masuk di
+dalam periode lalu dibayar setelah periode lewat tetap dihitung sebagai
+dibayar. Karena itu angka periode yang masih berjalan bisa bertambah
+setelah periodenya habis.
+
+Keduanya dikirim hanya bila terisi. Daftar produk merakit params lewat
+`removeEmptyParams()` (`src/functions/tableHelper.ts`) supaya periode yang
+kosong tidak terkirim sebagai `?tanggalAwalOrder=`, yang ditolak backend.
 
 **Response `data`** — Spring Page object
 ```json
@@ -867,19 +900,33 @@ search?:     string
 | Field | Value |
 |---|---|
 | **Module** | Produk |
-| **Store** | `useProdukStore` → `onList()` |
-| **Used in** | `src/modules/pesanan/components/ModalEditPesanan.vue` |
+| **Store** | `useProdukStore` → `onList()` (seluruh produk) dan `onDropdownPage()` (satu halaman, dengan pencarian) |
+| **Used in** | `ModalEditPesanan.vue`, `ModalEditAbandonedCart.vue` (`onList`); `listPesanan.vue` filter Produk (`onDropdownPage`) |
+
+Satu endpoint, dua bentuk respons. **Tanpa `page`** ia mengembalikan array penuh; **dengan `page`** ia mengembalikan Spring Page. Keduanya dipakai dan keduanya harus tetap jalan.
 
 **Request (query params)**
 ```
 workspaceId: string
+search?: string      // hanya dikirim bila ada kata kuncinya
+page?: number        // 1-based; memicu bentuk respons Page
+limit?: number       // filter pesanan memakai 20
 ```
 
-**Response `data`** — array
+**Response `data`** — tanpa `page`, array
 ```json
 [{ "id": "any", "namaProduk": "string" }]
 ```
-Mapped to `[{ name, value }]`
+
+**Response `data`** — dengan `page`, Spring Page
+```json
+{
+  "content": [{ "id": "any", "namaProduk": "string" }],
+  "totalElements": 42, "totalPages": 3, "last": false,
+  "pageable": { "pageNumber": 0, "pageSize": 20 }
+}
+```
+Keduanya dipetakan ke `[{ name, value }]`. `onDropdownPage()` sengaja tidak menyentuh `availableProducts`: state itu milik `onList()` yang memuat seluruh produk untuk modal ubah pesanan, dan menimpanya dengan satu halaman hasil pencarian akan melenyapkan produk yang sedang dipilih di sana.
 
 ---
 

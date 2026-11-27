@@ -1,15 +1,13 @@
 <script setup lang="ts">
 const alertStore = useAlertStore();
 
-const setTime = () => {
-  setTimeout(() => {
-    alertStore.hideAlert();
-  }, 3000);
-};
+/*
+ * Penutupan otomatis sekarang dipegang alertStore, dengan satu timer yang
+ * dibatalkan setiap kali alert baru muncul. Dulu komponen ini memasang timer
+ * keduanya sendiri lewat `onUpdated` — timer yang tidak pernah dibatalkan dan
+ * ikut menutup alert yang menyusul lebih cepat dari semestinya.
+ */
 
-onUpdated(() => {
-  setTime();
-});
 </script>
 
 <template>

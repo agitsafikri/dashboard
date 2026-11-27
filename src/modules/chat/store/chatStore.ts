@@ -15,6 +15,10 @@ const mapToChatItem = (raw: any) => {
   }
 
   return {
+    // Payload mentah disimpan supaya pembaruan berikutnya bisa digabung
+    // mentah-dengan-mentah. Menggabungkan hasil map dengan payload baru
+    // membuat teks yang sudah berawalan "[IMAGE]" ikut diproses ulang.
+    _raw: raw,
     id: raw.id,
     name: raw.contactName || raw.name || 'Tanpa Nama',
     phone: raw.contactPhone || raw.phone || '',
@@ -395,24 +399,32 @@ export const useChatStore = defineStore('chatStore', {
           );
 
           if (chatIndex !== -1) {
-            const currentUnread = targetList[chatIndex].unreadCount || 0;
-            const mergedRawData = {
-              ...targetList[chatIndex],
+            const existing = targetList[chatIndex];
+            const currentUnread = existing.unreadCount || 0;
+            const updatedChat = mapToChatItem({
+              ...(existing._raw || {}),
               ...data,
-            };
-
-            const updatedChat = mapToChatItem(mergedRawData);
+            });
 
             if (data.unreadMessageCount === undefined) {
               updatedChat.unreadCount = currentUnread + 1;
             }
 
+            // Objek yang sama dipertahankan, bukan diganti: halaman
+            // menyimpan field runtime di sini (isDetailLoaded,
+            // cachedOrders, handledBy, selectedOrder) dan selectedChat
+            // menunjuk objek ini. Mengganti objeknya membuat percakapan
+            // yang terbuka terlepas dari entri daftarnya, dan history
+            // ikut terhapus karena mapToChatItem selalu mengembalikan [].
+            const { history, ...withoutHistory } = updatedChat;
+            Object.assign(existing, withoutHistory);
+
             targetList.splice(chatIndex, 1);
 
             if (isAssigned) {
-              this.assignedChats.unshift(updatedChat);
+              this.assignedChats.unshift(existing);
             } else {
-              this.unassignedChats.unshift(updatedChat);
+              this.unassignedChats.unshift(existing);
             }
           } else {
             if (!isFiltering) {
@@ -541,8 +553,19 @@ export const useChatStore = defineStore('chatStore', {
         );
         return response.data;
       } catch (err: any) {
-        // toast ditangani pemanggil (upload banyak file = banyak error)
-        return errorHelper(err);
+        // toast ditangani pemanggil (upload banyak file = banyak error).
+        // 413 datang dari batas multipart server dan badannya sering HTML,
+        // bukan JSON, sehingga errorHelper hanya menghasilkan "Jaringan
+        // Bermasalah" — tidak berguna untuk berkas yang kebesaran.
+        const fallback =
+          err?.response?.status === 413
+            ? `${file.name} melebihi batas ukuran yang diterima server`
+            : 'Gagal mengunggah file';
+
+        return {
+          success: false,
+          message: err?.response?.data?.message || fallback,
+        };
       }
     },
 
@@ -553,12 +576,19 @@ export const useChatStore = defineStore('chatStore', {
     async uploadChatFiles(files: File[], concurrency = UPLOAD_CONCURRENCY) {
       const urls: (string | null)[] = new Array(files.length).fill(null);
       let cursor = 0;
+      // Alasan kegagalan pertama dibawa keluar: "2 file gagal diunggah"
+      // saja tidak memberi tahu apa yang harus diperbaiki.
+      let firstError = "";
 
       const worker = async () => {
         while (cursor < files.length) {
           const index = cursor++;
           const res = await this.uploadChatFile(files[index]);
           urls[index] = res?.success && res.data ? (res.data as string) : null;
+
+          if (!urls[index] && !firstError && res?.message) {
+            firstError = res.message;
+          }
         }
       };
 
@@ -566,7 +596,11 @@ export const useChatStore = defineStore('chatStore', {
         Array.from({ length: Math.min(concurrency, files.length) }, worker)
       );
 
-      return { urls, failedCount: urls.filter((u) => u === null).length };
+      return {
+        urls,
+        failedCount: urls.filter((u) => u === null).length,
+        firstError,
+      };
     },
   },
 });

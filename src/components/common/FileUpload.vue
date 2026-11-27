@@ -146,7 +146,9 @@ const generateStyle = () => {
             {{ file.name || '' }}
           </p>
         </div>
-        <div class="overlay" style="z-index: 1">
+        <!-- ikon hapus bukan elemen form, jadi tidak ikut mati oleh
+             fieldset[disabled] maupun atribut disabled -->
+        <div class="overlay" style="z-index: 1" v-if="!disabled">
           <trash-can-outline class="danger" @click="resetFile" />
         </div>
       </div>

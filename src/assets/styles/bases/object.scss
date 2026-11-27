@@ -19,6 +19,11 @@
   }
 }
 
+// transition
+.transition-all {
+  transition: all 200ms ease-in-out;
+}
+
 // cursor
 @each $value in auto, default, pointer, move, grab, grabbing, alias, not-allowed, zoom-in, zoom-out {
   .cursor-#{$value} {

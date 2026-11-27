@@ -112,7 +112,12 @@ export const useSidebarStore = defineStore('sidebarStore', {
   persist: {
     key: 'sidebar',
     storage: window.localStorage,
-    paths: ['isSidebarOpen', 'isSidebarActionOpen'],
+    // pinia-plugin-persistedstate v4 menamai opsi ini `pick`; `paths`
+    // adalah nama v3 dan diabaikan diam-diam, sehingga `menus` ikut
+    // tersimpan. Akibatnya penjaga di auth.ts tidak pernah memanggil
+    // setMenus lagi (menus tidak pernah kosong), dan perubahan menu
+    // maupun perubahan peran tidak terlihat sampai user logout.
+    pick: ['isSidebarOpen', 'isSidebarActionOpen'],
   },
 });
 

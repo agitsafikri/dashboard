@@ -119,15 +119,26 @@ onMounted(() => {
         :class="responsiveStores.isMobile ? 'w-p-100' : 'w-p-35'">
         <div>
           <p class="d-block m-8-bottom fw-bold">Periode Data</p>
+          <!--
+            `required` bukan soal validasi di sini, melainkan menyembunyikan
+            tombol pengosong: seluruh angka beranda dihitung dari rentang ini,
+            dan watcher di bawah membaca `dateRange.value.start` tanpa penjaga
+            — rentang kosong akan melemparkan error, bukan menampilkan
+            "semua waktu". Karena itu daftar pintasannya juga tanpa
+            "Semua Periode".
+          -->
           <DateRangePicker
             class="w-p-100"
             v-model="dateRange"
-            calendarMode="dateTime" />
+            calendarMode="dateTime"
+            with-shortcuts
+            required
+            :columns="responsiveStores.isMobile ? 1 : 2" />
         </div>
       </div>
 
       <div
-        class="card p-16-y p-24-x white-bg border-radius-8 border-1-solid-neutral-20">
+        class="card p-16-y p-24-x white-bg border-radius-8 border-1-solid-neutral">
         <h3 class="m-16-bottom primary">Transaksi Pesanan</h3>
 
         <div class="d-grid grid-template-columns-4 gap-16 m-24-bottom">

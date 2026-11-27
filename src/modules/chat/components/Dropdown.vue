@@ -57,7 +57,7 @@ const goToDetailOrder = (id: string) => {
       <slot name="content">
         <div
           v-if="props.items.length === 0"
-          class="p-10 text-center neutral-500 fz-px-12">
+          class="p-10 text-align-center neutral-500 fz-px-12">
           Tidak ada riwayat order
         </div>
 
@@ -77,10 +77,8 @@ const goToDetailOrder = (id: string) => {
 
             <span
               v-if="item.isSelected"
-              class="fz-px-10 primary fw-bold mt-5 d-flex align-items-center gap-5">
-              <checkCircleOutline
-                class="v-mid"
-                style="width: 14px; height: 14px" />
+              class="fz-px-10 primary fw-bold m-5-top d-flex align-items-center gap-5">
+              <checkCircleOutline style="width: 14px; height: 14px" />
               Sedang Dipilih
             </span>
           </div>

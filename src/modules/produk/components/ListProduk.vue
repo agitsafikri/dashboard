@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import contentCopy from 'icons/ContentCopy.vue';
 import deleteOutline from 'icons/DeleteOutline.vue';
+import eye from 'icons/Eye.vue';
 import openInNew from 'icons/OpenInNew.vue';
 import plus from 'icons/Plus.vue';
 import squareEditOutline from 'icons/SquareEditOutline.vue';
 import { setDelimiter, setMoneyDelimiter } from '~/functions/delimiter';
+import { formatDate, formatDateTime } from '~/functions/moment';
+import { removeEmptyParams, scrollListToTop } from '~/functions/tableHelper';
 
 const responsiveStore = useResponsiveStore();
 const router = useRouter();
@@ -12,10 +15,23 @@ const produkStore = useProdukStore();
 const authStore = useAuthStore();
 const domainStore = useDomainStore();
 const workspaceStore = useWorkspaceStore();
-const isAbleToDelete = computed(() => {
+// Customer service hanya boleh melihat produk: tambah, ubah, duplikat, dan
+// hapus disembunyikan untuknya. Rute tambah-produk juga ditutup lewat
+// rolePermission, dan penegakan sebenarnya tetap tugas backend.
+const isAbleToManage = computed(() => {
   return authStore.user.role === 'OWNER' || authStore.user.role === 'ADMIN';
 });
 const workspaceId = ref(authStore.user.activeWorkspace.id);
+
+/**
+ * Aturan yang paling sering disangka bug: patokannya tanggal order masuk,
+ * bukan tanggal bayar. Order yang masuk di akhir periode lalu dibayar
+ * setelah periode lewat tetap dihitung — angka periode berjalan karena itu
+ * masih bisa bertambah setelah periodenya habis.
+ */
+const PAID_COLUMN_HINT =
+  'Order yang masuk dalam periode dan sudah dibayar, kapan pun pembayarannya.';
+
 const columns = [
   {
     label: '',
@@ -43,11 +59,13 @@ const columns = [
     label: 'Sudah Dibayar',
     fieldName: 'totalDibayar',
     isSortable: false,
+    hint: PAID_COLUMN_HINT,
   },
   {
     label: 'Rasio Bayar',
     fieldName: 'rasioDibayar',
     isSortable: false,
+    hint: PAID_COLUMN_HINT,
   },
   {
     label: 'Jumah Terjual',
@@ -68,14 +86,22 @@ const selectedDomain = ref({
 });
 const request = reactive({
   page: 1,
-  show: 10,
+  // Satu batch gulir. Lebih besar dari 10 karena tidak ada lagi tombol
+  // halaman: layar lebar perlu beberapa kali muat hanya untuk terisi.
+  show: 25,
   sortBy: 'name',
   sortDirection: 'desc' as 'asc' | 'desc',
   totalPage: 1,
   search: '',
   workspaceId: workspaceId.value,
+  // Kosong = semua periode. Keduanya sengaja tidak diisi saat halaman
+  // dibuka supaya tampilannya persis seperti sebelum filter ini ada.
+  tanggalAwalOrder: '',
+  tanggalAkhirOrder: '',
 });
 const selectedIds = ref<(number | string)[]>([]);
+const isLoadMore = ref(false);
+const loadMoreError = ref(false);
 
 const getSelectedDomain = async () => {
   await workspaceStore.onGetWorkspaceDomain(workspaceId.value);
@@ -118,19 +144,105 @@ const paginationHandler = (pageable: any, totalPages: number) => {
   request.totalPage = totalPages;
 };
 
-const getData = async () => {
-  loading.value = 'get-data';
-  let params: any = { ...request };
+const buildParams = (page = request.page) => {
+  const params: any = { ...request, page };
   params.limit = params.show;
   delete params.show;
   delete params.totalPage;
-  const response = await produkStore.onIndex(params);
-  if (response.success) {
+
+  // Tanpa ini, periode yang sedang kosong tetap terkirim sebagai
+  // `?tanggalAwalOrder=` dan backend membalas 400.
+  return removeEmptyParams(params);
+};
+
+/**
+ * Jembatan dua arah ke DateRangePicker. Sumber kebenarannya tetap kedua
+ * field di `request` supaya `buildParams` tidak perlu tahu soal periode.
+ *
+ * Jamnya tidak lagi dirakit di sini: pickernya bermode `dateTime` dan
+ * sudah memberi `YYYY-MM-DD HH:mm:ss` lengkap — 00:00:00 dan 23:59:59
+ * sebagai nilai awal, atau jam lain kalau user mengubahnya sendiri.
+ * Merakit ulang di sini justru akan menimpa pilihan user itu.
+ */
+const periode = computed<{ start: string; end: string } | null>({
+  get: () =>
+    request.tanggalAwalOrder && request.tanggalAkhirOrder
+      ? {
+          start: request.tanggalAwalOrder,
+          end: request.tanggalAkhirOrder,
+        }
+      : null,
+  set: (value) => {
+    request.tanggalAwalOrder = value?.start ?? '';
+    request.tanggalAkhirOrder = value?.end ?? '';
+    // Periode baru selalu dibaca dari halaman pertama.
+    getData();
+  },
+});
+
+/**
+ * Filter ini hanya mengubah angka statistik, bukan isi daftarnya. Tanpa
+ * keterangan ini produk tanpa order pada periode terpilih tampil `0` dan
+ * mudah disangka data yang hilang.
+ */
+const periodeLabel = computed(() => {
+  const start = request.tanggalAwalOrder;
+  const end = request.tanggalAkhirOrder;
+  if (!start || !end) return 'Statistik sepanjang waktu';
+
+  // Jam hanya ditulis kalau bukan satu hari penuh. Menuliskannya selalu
+  // membuat keterangan ini dua kali lebih panjang demi "00:00:00 -
+  // 23:59:59" yang tidak menambah apa pun.
+  const isFullDays =
+    start.endsWith(' 00:00:00') && end.endsWith(' 23:59:59');
+  const format = isFullDays ? formatDate : formatDateTime;
+
+  return `Statistik order masuk ${format(start)} - ${format(end)}`;
+});
+
+/**
+ * Jalur "baca ulang dari awal": pencarian, sort, ganti domain, dan setiap
+ * mutasi. Daftar yang sudah digulir panjang sengaja dibuang dan posisi
+ * gulir dikembalikan ke puncak — menyambung diam-diam di tengah daftar
+ * membuat baris hasil perubahan muncul di tempat yang tidak dilihat user.
+ */
+const getData = async () => {
+  request.page = 1;
+  loading.value = 'get-data';
+  loadMoreError.value = false;
+
+  const response = await produkStore.onIndex(buildParams(1));
+  if (response?.success) {
     const { pageable, totalPages } = response.data;
     paginationHandler(pageable, totalPages);
   }
 
   loading.value = null;
+  scrollListToTop();
+};
+
+/** Halaman lanjutan: menyambung, tidak pernah mengosongkan daftar. */
+const loadMore = async () => {
+  if (isLoadMore.value || loading.value === 'get-data') return;
+  if (request.page >= request.totalPage) return;
+
+  isLoadMore.value = true;
+  loadMoreError.value = false;
+  const response = await produkStore.onIndex(
+    buildParams(request.page + 1),
+    true
+  );
+
+  if (response?.success) {
+    const { pageable, totalPages } = response.data;
+    paginationHandler(pageable, totalPages);
+  } else {
+    // Penanda ini yang menghentikan observer; tanpa itu ia memanggil ulang
+    // seketika dan permintaan gagal beruntun selama sentinel terlihat.
+    loadMoreError.value = true;
+  }
+
+  isLoadMore.value = false;
 };
 
 const duplicateData = async () => {
@@ -173,14 +285,18 @@ const openViewPage = (item: any) => {
   window.open(url, '_blank', 'noopener,noreferrer');
 };
 
-const redirectToEdit = (item: any) => {
+// Satu rute untuk dua peran: OWNER/ADMIN mengubah, CS hanya melihat karena
+// FormProduk mengunci seluruh input lewat isReadonly.
+const openProduk = (item: any) => {
   router.push({
     name: 'ubah-produk',
     params: { id: item.id },
   });
 };
 
-const { setShow, setPage, setSort, setFilter } = tableHelper(request, getData);
+// setShow & setPage tidak dipakai lagi: footer bernomor halaman tidak
+// dirender dalam mode gulir tanpa henti.
+const { setSort, setFilter } = tableHelper(request, getData);
 const setSelect = (ids: (number | string)[]) => {
   selectedIds.value = ids;
 };
@@ -288,24 +404,52 @@ onMounted(() => {
       </div>
     </template>
   </Modal>
+  <!--
+    Baris sendiri, bukan disisipkan ke toolbar: .right-action sudah diisi
+    dropdown domain selebar 200px dan di sebelahnya ada kotak pencarian.
+    Di sini pickernya juga bisa duduk berdampingan dengan keterangan
+    periode, yang justru bagian terpenting dari filter ini.
+  -->
+  <div
+    class="d-flex align-items-flex-end flex-wrap-wrap gap-16 m-16-bottom">
+    <!-- Lebar dikunci: .input-group bawaan lebarnya 100%, dan tanpa batas ini
+         pickernya memakan seluruh baris. 400px untuk menampung bentuk
+         terpanjangnya, yang ikut memuat jam. -->
+    <div class="w-400 w-max-p-100">
+      <DateRangePicker
+        label="Tanggal Pesanan"
+        placeholder="Semua periode"
+        calendar-mode="dateTime"
+        with-shortcuts
+        with-empty
+        :columns="responsiveStore.isMobile ? 1 : 2"
+        :disabled="loading === 'get-data'"
+        v-model="periode" />
+    </div>
+    <p class="fz-px-12 neutral-900 m-0 p-8-bottom">{{ periodeLabel }}</p>
+  </div>
   <Table
     :loading="loading === 'get-data'"
     :columns="columns"
     :list-data="produkStore.items"
     :is-with-checkbox="true"
     :is-overflow-x="true"
+    :is-centered="true"
     :pagination="request"
     :search="request.search"
+    :is-infinite="true"
+    :is-loading-more="isLoadMore"
+    :is-load-more-error="loadMoreError"
     @set-sort="setSort"
     @search="(value: string) => setFilter('search', value)"
-    @set-page="setPage"
-    @set-show="setShow"
+    @load-more="loadMore"
     @set-select="setSelect"
     @set-select-all="setSelect">
     <template #additional-action="{ class: cls }">
       <div :class="cls">
         <div class="left-action">
           <ButtonCustom
+            v-if="isAbleToManage"
             color="primary"
             :disabled="loading !== null"
             @click="router.push({ name: 'tambah-produk' })">
@@ -313,7 +457,7 @@ onMounted(() => {
             <span v-if="!responsiveStore.isMobile">Tambah Produk</span>
           </ButtonCustom>
           <ButtonCustom
-            v-if="isAbleToDelete"
+            v-if="isAbleToManage"
             type="outline"
             color="danger"
             :disabled="selectedIds.length === 0 || loading !== null"
@@ -337,7 +481,8 @@ onMounted(() => {
       </div>
     </template>
     <template #image="props">
-      <div class="w-150 d-flex justify-content-center align-items-center">
+      <div
+        class="w-150 m-auto-x d-flex justify-content-center align-items-center">
         <img
           :src="props.row.gambarProduk"
           :alt="'produk-' + props.row.namaProduk"
@@ -347,7 +492,7 @@ onMounted(() => {
       </div>
     </template>
     <template #namaProduk="props">
-      <div class="d-flex flex-direction-column gap-4">
+      <div class="d-flex flex-direction-column align-items-center gap-4">
         <span>{{ props.row.namaProduk || '-' }}</span>
         <span
           v-if="getViewPageUrl(props.row)"
@@ -372,16 +517,22 @@ onMounted(() => {
     </template>
     <template #action="props">
       <div class="d-flex align-items-center justify-content-center gap-8">
-        <squareEditOutline
-          class="cursor-pointer primary"
-          @click="redirectToEdit(props.row)" />
-        <contentCopy
-          class="cursor-pointer success"
-          @click="openModal('duplicate', props.row)" />
-        <deleteOutline
-          v-if="isAbleToDelete"
-          class="cursor-pointer danger"
-          @click="openModal('delete', props.row)" />
+        <eye
+          v-if="!isAbleToManage"
+          class="cursor-pointer secondary"
+          title="Lihat Detail"
+          @click="openProduk(props.row)" />
+        <template v-if="isAbleToManage">
+          <squareEditOutline
+            class="cursor-pointer primary"
+            @click="openProduk(props.row)" />
+          <contentCopy
+            class="cursor-pointer success"
+            @click="openModal('duplicate', props.row)" />
+          <deleteOutline
+            class="cursor-pointer danger"
+            @click="openModal('delete', props.row)" />
+        </template>
       </div>
     </template>
   </Table>

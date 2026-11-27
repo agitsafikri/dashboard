@@ -9,20 +9,41 @@ import TextAreaCustom from '~/components/common/TextAreaCustom.vue';
 import InputCustom from '~/components/common/InputCustom.vue';
 import SelectCustom from '~/components/common/SelectCustom.vue';
 
-import { useLocationStore } from '~/modules/chat/store/locationStore';
+import { useChatLocationStore } from '~/modules/chat/store/locationStore';
 import { useProdukStore } from '~/modules/produk/stores/produkStore';
 import { useOrderStore } from '~/modules/chat/store/orderStore';
+import { usePesananStore } from '~/modules/pesanan/stores/pesananStore';
 import { useAuthStore } from '~/modules/auth/stores/authStore';
 
 const route = useRoute();
 const router = useRouter();
 
-const locationStore = useLocationStore();
+const locationStore = useChatLocationStore();
 const produkStore = useProdukStore();
 const orderStore = useOrderStore();
+const alertStore = useAlertStore();
+const pesananStore = usePesananStore();
 const authStore = useAuthStore();
 
-const { items: products } = storeToRefs(produkStore);
+/**
+ * Opsi produk dipegang halaman ini, bukan dibaca dari `produkStore.items`.
+ * State itu milik daftar produk di menu Produk — dipakai bersama berarti
+ * membuka halaman ini menimpa daftar yang sedang digulir di sana.
+ */
+const PRODUK_LIMIT = 20;
+
+const productOptions = ref<{ name: string; value: any }[]>([]);
+const productKeyword = ref('');
+const productPage = ref(1);
+const productLast = ref(true);
+const isLoadingProducts = ref(false);
+
+// Nomor urut permintaan: respons lama yang datang belakangan diabaikan
+// supaya hasil "ka" tidak menimpa hasil "kaos".
+let productRequestId = 0;
+
+/** produk yang menunggu konfirmasi sebelum benar-benar diganti */
+const pendingProduct = ref<any>(null);
 const { provinces, cities, districts } = storeToRefs(locationStore);
 
 const formData = reactive({
@@ -60,31 +81,32 @@ const isLoadingPayment = ref(false);
 const isSubmitting = ref(false);
 const showConfirmModal = ref(false);
 const isPageLoading = ref(false);
+const loadError = ref('');
 
-const statusOrderList = [
-  { name: 'Mark as Paid', value: 'PAID' },
-  { name: 'Mark as Not Paid', value: 'UNPAID' },
-  { name: 'Mark as Cancelled', value: 'CANCELLED' },
-];
 
-onMounted(async () => {
+const loadOrder = async () => {
   const orderId = route.params.id;
 
   if (!orderId) {
-    console.error('ID Order tidak ditemukan di URL');
+    loadError.value = 'ID pesanan tidak ada di URL.';
     return;
   }
 
   isPageLoading.value = true;
+  loadError.value = '';
 
   try {
     const workspaceId = authStore.user.activeWorkspace?.id;
 
     const promises = [];
     if (workspaceId) {
-      promises.push(produkStore.onIndex({ page: 1, limit: 100, workspaceId }));
+      promises.push(fetchProducts(1));
     }
     promises.push(locationStore.fetchProvinces());
+    // Daftar status diambil dari backend, sama seperti menu Pesanan, supaya
+    // pilihannya tidak berbeda antara dua halaman dan penyaringan peran di
+    // getter actionStatus ikut berlaku di sini.
+    promises.push(pesananStore.onGetStatus());
 
     await Promise.all(promises);
 
@@ -105,10 +127,14 @@ onMounted(async () => {
       if (data.idProduk) {
         formData.productId = data.idProduk;
 
-        const currentProd = products.value?.find(
-          (p: any) => String(p.id) === String(data.idProduk)
+        // Nama diambil dari ordernya sendiri, bukan dicari di daftar opsi:
+        // opsi kini dimuat per halaman, jadi produk yang terpasang belum tentu
+        // ada di halaman pertama.
+        const loadedOption = productOptions.value.find(
+          (opt) => String(opt.value) === String(data.idProduk)
         );
-        if (currentProd) selectedProductName.value = currentProd.namaProduk;
+        selectedProductName.value =
+          data.namaProduk || loadedOption?.name || '';
 
         await fetchAttributes(data.idProduk);
         await fetchPayments(data.idProduk);
@@ -140,14 +166,25 @@ onMounted(async () => {
         selectedRegionNames.kecamatan = data.kecamatan.districtName;
       }
     } else {
-      console.error('Gagal load detail: Data null atau success false');
+      // Dulu hanya console.error, sehingga kegagalan apa pun berakhir
+      // sebagai form kosong tanpa satu pun petunjuk bagi user.
+      loadError.value = res?.message || 'Detail pesanan tidak terbaca.';
+      console.warn('[edit-pesanan] balasan tidak sesuai', {
+        orderId: String(orderId),
+        success: res?.success,
+        tipeData: typeof res?.data,
+        data: res?.data,
+      });
     }
   } catch (error) {
+    loadError.value = 'Gagal memuat data pesanan.';
     console.error('Error on mounted edit:', error);
   } finally {
     isPageLoading.value = false;
   }
-});
+};
+
+onMounted(loadOrder);
 
 const fetchAttributes = async (productId: string) => {
   isLoadingAttributes.value = true;
@@ -172,7 +209,67 @@ const fetchPayments = async (productId: string) => {
   }
 };
 
-const onSelectProduct = (item: any) => {
+/**
+ * Satu halaman opsi produk. Sebelumnya seluruh produk ditarik sekaligus
+ * dengan limit 1000 lewat `/produk` — berat, dan tetap memotong workspace
+ * yang produknya lebih dari itu. `/produk/list-dropdown` memang untuk ini:
+ * payload-nya hanya id dan nama, serta menerima pencarian dan halaman.
+ *
+ * Nama produk yang sedang terpasang di pesanan tetap tampil karena dibaca
+ * dari `selectedProductName`, bukan dicari di daftar opsi.
+ */
+const fetchProducts = async (page = 1) => {
+  const workspaceId = authStore.user.activeWorkspace?.id;
+  if (!workspaceId) return;
+
+  const requestId = ++productRequestId;
+  isLoadingProducts.value = true;
+
+  const response = await produkStore.onDropdownPage({
+    workspaceId,
+    search: productKeyword.value,
+    page,
+    limit: PRODUK_LIMIT,
+  });
+
+  // Sudah ada permintaan yang lebih baru; hasil ini tidak boleh menimpanya.
+  if (requestId !== productRequestId) return;
+
+  isLoadingProducts.value = false;
+  if (!response?.success) return;
+
+  const mapped = (response.data?.content ?? []).map((item: any) => ({
+    name: item.namaProduk,
+    value: item.id,
+  }));
+
+  productOptions.value =
+    page === 1
+      ? mapped
+      : [
+          ...productOptions.value,
+          ...mapped.filter(
+            (item: any) =>
+              !productOptions.value.some((opt) => opt.value === item.value)
+          ),
+        ];
+
+  productPage.value = page;
+  productLast.value = response.data?.last ?? true;
+};
+
+const onSearchProduct = (keyword: string) => {
+  productKeyword.value = keyword;
+  fetchProducts(1);
+};
+
+const onLoadMoreProduct = () => {
+  if (isLoadingProducts.value || productLast.value) return;
+
+  fetchProducts(productPage.value + 1);
+};
+
+const applyProduct = (item: any) => {
   selectedProductName.value = item.name;
   formData.productId = String(item.value);
 
@@ -183,6 +280,27 @@ const onSelectProduct = (item: any) => {
 
   fetchAttributes(String(item.value));
   fetchPayments(String(item.value));
+};
+
+/**
+ * Mengganti produk ikut membuang variasi dan metode pembayaran yang sudah
+ * dipilih — pada pesanan yang sudah ada, itu kerugian yang tidak terlihat
+ * sampai terlambat. Karena itu ditahan dulu dengan konfirmasi.
+ *
+ * Pengisian pertama (produk masih kosong) tidak membuang apa pun, jadi
+ * tidak perlu ditanya.
+ */
+const onSelectProduct = (item: any) => {
+  if (String(item.value) === String(formData.productId)) return;
+  if (!formData.productId) return applyProduct(item);
+
+  pendingProduct.value = item;
+};
+
+const onConfirmChangeProduct = () => {
+  if (pendingProduct.value) applyProduct(pendingProduct.value);
+
+  pendingProduct.value = null;
 };
 
 const onSelectAttribute = (item: any) => {
@@ -214,10 +332,7 @@ const onSelectKecamatan = (item: any) => {
   selectedRegionNames.kecamatan = item.name;
 };
 
-const productOptions = computed(
-  () =>
-    products.value?.map((p: any) => ({ name: p.namaProduk, value: p.id })) || []
-);
+
 const attributeOptions = computed(() =>
   productAttributes.value.map((a: any) => ({
     name: `${a.deskripsi} - Rp ${a.harga}`,
@@ -279,7 +394,10 @@ const onConfirmSave = async () => {
     if (res.success) {
       router.back();
     } else {
-      alert('Gagal update pesanan: ' + res.message);
+      alertStore.setAlert(
+        res.message || 'Gagal update pesanan',
+        'danger'
+      );
     }
   } catch (error) {
     console.error(error);
@@ -293,6 +411,22 @@ const onConfirmSave = async () => {
   <DashboardContent>
     <div v-if="isPageLoading" class="d-flex justify-content-center p-20">
       Loading data order...
+    </div>
+    <!-- Tanpa cabang ini, gagal memuat berakhir sebagai form kosong yang
+         terlihat seperti pesanan tanpa data. -->
+    <div
+      v-else-if="loadError"
+      class="card d-flex flex-direction-column gap-20 p-20">
+      <p class="fz-px-20 fw-bold primary">Edit Pesanan</p>
+      <p>{{ loadError }}</p>
+      <div class="d-flex gap-10">
+        <ButtonCustom type="outline" @click="router.back()">
+          Kembali
+        </ButtonCustom>
+        <ButtonCustom color="primary" @click="loadOrder">
+          Coba Lagi
+        </ButtonCustom>
+      </div>
     </div>
     <div v-else class="edit-pesanan border-1-solid-neutral">
       <div
@@ -321,7 +455,7 @@ const onConfirmSave = async () => {
               :ro-value="selectedRegionNames.provinsi"
               @select="onSelectProvinsi"
               :list="provinceOptions"
-              :is-combobox="false"
+              is-combobox
               placeholder="Pilih Provinsi" />
             <SelectCustom
               label="Kiota/Kabupaten"
@@ -329,7 +463,7 @@ const onConfirmSave = async () => {
               :ro-value="selectedRegionNames.kota"
               @select="onSelectKota"
               :list="cityOptions"
-              :is-combobox="false"
+              is-combobox
               placeholder="Pilih Variasi Kiota/Kabupaten" />
             <SelectCustom
               label="Kecamatan"
@@ -337,19 +471,27 @@ const onConfirmSave = async () => {
               :ro-value="selectedRegionNames.kecamatan"
               @select="onSelectKecamatan"
               :list="districtOptions"
-              :is-combobox="false"
+              is-combobox
               placeholder="Pilih Variasi Kecamatan" />
           </div>
           <!-- grid kanan -->
           <div class="d-flex flex-direction-column flex-1">
+            <!-- is-combobox membuat kotaknya bisa diketik, is-find-external
+                 membuat ketikan itu dicari ke server alih-alih menyaring
+                 daftar yang sudah termuat. -->
             <SelectCustom
               label="Produk"
               class="w-auto"
               :ro-value="selectedProductName"
-              @select="onSelectProduct"
               :list="productOptions"
-              :is-combobox="false"
-              placeholder="Pilih Produk" />
+              is-combobox
+              is-find-external
+              :options-loading="isLoadingProducts"
+              :has-more="!productLast"
+              placeholder="Cari atau pilih produk"
+              @find-external="onSearchProduct"
+              @load-more="onLoadMoreProduct"
+              @select="onSelectProduct" />
             <SelectCustom
               label="Variasi Produk"
               class="w-auto"
@@ -371,7 +513,7 @@ const onConfirmSave = async () => {
               class="w-auto"
               :ro-value="formData.status"
               @select="(e) => (formData.status = e.value)"
-              :list="statusOrderList"
+              :list="pesananStore.actionStatus"
               :is-combobox="false"
               placeholder="Pilih Status Pesanan" />
             <SelectCustom
@@ -428,14 +570,14 @@ const onConfirmSave = async () => {
             </p>
             <p class="fw-bold">
               Potongan diskon :
-              <span class="fw-normal text-danger"
+              <span class="fw-normal danger"
                 >- Rp
                 {{ Number(formData.diskon).toLocaleString('id-ID') }}</span
               >
             </p>
           </div>
           <div
-            class="d-flex align-items-center justify-content-space-between text-xl fw-bold border-top-1-solid-primary p-10-top">
+            class="d-flex align-items-center justify-content-space-between fz-px-20 fw-bold border-top-1-solid-primary p-10-top">
             <p>Total</p>
             <p>Rp {{ grandTotal.toLocaleString('id-ID') }}</p>
           </div>
@@ -444,34 +586,59 @@ const onConfirmSave = async () => {
     </div>
   </DashboardContent>
 
-  <Modal
-    :visible="showConfirmModal"
-    size="small"
-    position="center"
-    overflow="visible">
-    <template #header>
-      <div
-        class="d-flex justify-content-space-between align-items-center border-bottom-2-solid-neutral p-10-bottom">
-        <h3 class="fw-bold fz-px-18 m-0">Edit Pesanan</h3>
+  <!-- Bentuknya disamakan persis dengan popup yang sama di menu Pesanan.
+       Yang paling menentukan: slot Modal memberikan kelas paddingnya lewat
+       `{ class: cls }`, dan kelas itu harus dipasang sendiri — tanpa itu
+       isi modalnya menempel ke tepi. -->
+  <Modal :visible="!!pendingProduct" size="small" position="center">
+    <template #header="{ class: cls }">
+      <div class="d-flex align-items-center" :class="cls">
+        <span class="fw-bold">Ubah Produk</span>
       </div>
     </template>
-
-    <template #content>
-      <p class="text-align-center p-20-y fz-px-16">Konfirmasi Edit pesanan?</p>
+    <template #content="{ class: cls }">
+      <p :class="cls" class="text-align-center p-20-y fz-px-16">
+        Apakah kamu yakin ingin merubah produk?
+      </p>
     </template>
-
-    <template #action>
-      <div class="d-flex justify-content-center gap-10 p-10-top">
+    <template #action="{ class: cls }">
+      <div class="d-flex justify-content-center gap-10" :class="cls">
         <ButtonCustom
-          color="danger"
           type="outline"
+          color="danger"
+          @click="pendingProduct = null">
+          Batal
+        </ButtonCustom>
+        <ButtonCustom color="primary" @click="onConfirmChangeProduct">
+          Ya
+        </ButtonCustom>
+      </div>
+    </template>
+  </Modal>
+
+  <Modal :visible="showConfirmModal" size="small" position="center">
+    <template #header="{ class: cls }">
+      <div class="d-flex align-items-center" :class="cls">
+        <span class="fw-bold">Edit Pesanan</span>
+      </div>
+    </template>
+    <template #content="{ class: cls }">
+      <p :class="cls" class="text-align-center p-20-y fz-px-16">
+        Konfirmasi Edit pesanan?
+      </p>
+    </template>
+    <template #action="{ class: cls }">
+      <div class="d-flex justify-content-center gap-10" :class="cls">
+        <ButtonCustom
+          type="outline"
+          color="danger"
           @click="showConfirmModal = false">
           Batal
         </ButtonCustom>
         <ButtonCustom
-          type="outline"
-          @click="onConfirmSave"
-          :loading="isSubmitting">
+          color="primary"
+          :loading="isSubmitting"
+          @click="onConfirmSave">
           Simpan
         </ButtonCustom>
       </div>

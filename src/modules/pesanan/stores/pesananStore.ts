@@ -1,5 +1,30 @@
+import { appendUniqueById } from '~/functions/tableHelper';
+
 const alertStore = useAlertStore();
 const prefix = 'order';
+
+// Menghapus pesanan dilakukan dengan mengubah statusnya menjadi DELETE.
+const STATUS_HAPUS = 'DELETE';
+
+/**
+ * Body error dari endpoint export ikut diterima sebagai Blob karena
+ * downloadFile memakai responseType 'blob', sehingga err.response.data.message
+ * selalu undefined. Isinya dibaca sebagai teks dulu supaya pesan asli backend
+ * yang tampil, bukan "Jaringan Bermasalah".
+ */
+const readErrorMessage = async (err: any) => {
+  const data = err?.response?.data;
+
+  if (data instanceof Blob) {
+    try {
+      return JSON.parse(await data.text())?.message;
+    } catch {
+      return null;
+    }
+  }
+
+  return data?.message;
+};
 
 export const initPesananItem = () => {};
 
@@ -12,19 +37,64 @@ export const usePesananStore = defineStore('pesananStore', {
     info: initPesananInfo(),
     availableStatus: [] as Array<any>,
   }),
+  getters: {
+    /**
+     * Daftar status untuk dropdown aksi (ubah status massal maupun per
+     * baris, dan form ubah pesanan). Customer service tidak boleh menghapus
+     * pesanan, jadi DELETE dibuang untuknya. Daftar filter tetap memakai
+     * availableStatus penuh karena memfilter bersifat baca-saja.
+     * Penegakan sebenarnya tetap tugas backend.
+     */
+    actionStatus(state): Array<any> {
+      const authStore = useAuthStore();
+
+      if (authStore.user.role !== 'CUSTOMER_SERVICE') {
+        return state.availableStatus;
+      }
+
+      return state.availableStatus.filter(
+        (status: any) => status.value !== STATUS_HAPUS
+      );
+    },
+  },
   actions: {
     resetInfo() {
       this.info = initPesananInfo();
     },
-    async onIndex(params: any): Promise<any> {
+    /**
+     * @param append menyambung ke daftar yang sudah ada (gulir tanpa henti)
+     *   alih-alih menggantinya.
+     */
+    async onIndex(params: any, append = false): Promise<any> {
       try {
         const response = await getData('api_url', `/${prefix}`, params);
-        this.items = response.data.data.content;
-        alertStore.setAlert(response.data.message, 'success');
+        const content = response.data.data.content;
+
+        this.items = append
+          ? appendUniqueById(this.items, content)
+          : content;
+
+        /*
+         * Penghitung order baru di-reset di sini, satu tempat untuk semua
+         * jalur muat ulang (buka halaman, filter, cari, sort, mutasi,
+         * tombol "Muat ulang" di banner) — supaya tidak ada jalur yang
+         * terlewat.
+         *
+         * Dijaga `!append`: jalur gulir tanpa henti juga lewat sini, dan
+         * memuat halaman berikutnya bukan berarti user sudah melihat order
+         * barunya — order terbaru ada di puncak daftar, bukan di bawah.
+         */
+        if (!append) useOrderNotificationStore().reset();
+
+        // Tanpa toast sukses: satu daftar kini bisa memanggil ini berkali-kali
+        // sambil user menggulir, dan toastnya akan beruntun.
         return response.data;
       } catch (err: any) {
         alertStore.setAlert(err.response?.data?.message || 'Jaringan Bermasalah', 'danger');
-        errorHelper(err);
+        // Dikembalikan, bukan dibuang: pemanggil membaca response.success,
+        // dan undefined di sana melempar TypeError saat jaringan gagal —
+        // makin sering terjadi karena sekarang permintaannya banyak.
+        return errorHelper(err);
       }
     },
     async onIndexAbandoned(params: any) {
@@ -121,7 +191,8 @@ export const usePesananStore = defineStore('pesananStore', {
         );
         return response.data;
       } catch (err: any) {
-        alertStore.setAlert(err.response?.data?.message || 'Jaringan Bermasalah', 'danger');
+        const message = await readErrorMessage(err);
+        alertStore.setAlert(message || 'Jaringan Bermasalah', 'danger');
         errorHelper(err);
       }
     },

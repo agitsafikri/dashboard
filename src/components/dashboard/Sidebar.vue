@@ -16,6 +16,7 @@ const router = useRouter() as any;
 const route = useRoute();
 const sidebarStore = useSidebarStore();
 const authStore = useAuthStore();
+const orderNotificationStore = useOrderNotificationStore();
 const activeWorkspaceLabel = ref(authStore.user.activeWorkspace.id);
 const userInitials: Ref<string> = computed(() => {
   return authStore.user.nama
@@ -170,6 +171,17 @@ onMounted(() => {
                 <cog-outline v-if="menu.icon === 'cog-outline'" />
               </div>
               <div class="label">{{ menu.label }}</div>
+              <!--
+                Saudara dari .label, bukan anaknya: saat sidebar diciutkan
+                .label disembunyikan (display: none), dan badge di dalamnya
+                akan ikut hilang. Di keadaan itu CSS menempelkannya ke sudut
+                ikon supaya tetap terlihat.
+              -->
+              <span
+                v-if="menu.route?.name === 'pesanan' && orderNotificationStore.hasNewOrders"
+                class="menu-count">
+                {{ orderNotificationStore.badgeLabel }}
+              </span>
             </router-link>
           </div>
         </template>

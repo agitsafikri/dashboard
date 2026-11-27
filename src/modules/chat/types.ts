@@ -50,7 +50,9 @@ export interface RoleOption {
 
 export interface IConversationOrder {
   id: string;
-  variant?: 'closed' | 'paid' | 'unpaid' | 'open' | 'pending';
+  // Diisi dari order.status milik backend, jadi tidak bisa dikunci ke
+  // daftar tertutup; Badge menanganinya dengan warna cadangan.
+  variant?: string;
   time: string;
   productName: string;
   variation: string;

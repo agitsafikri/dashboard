@@ -98,8 +98,21 @@ List endpoints accept `page` (default `1`, 1-based) and `limit` (default `10`) q
 | Enum | Values |
 |---|---|
 | `Role` | `OWNER`, `CUSTOMER_SERVICE`, `ADMIN` |
-| `OrderStatus` | `UNPAID`, `PAID`, `CANCELLED` |
+| `OrderStatus` | `UNPAID`, `PAID`, `CANCELLED`, `DELETE` — `DELETE` adalah cara menghapus pesanan (lihat catatan peran di §6.6) |
 | `JenisPembayaran` | `COD`, `BANK_TRANSFER` |
+
+**WebSocket — `/topic/orders/{workspaceId}`** (STOMP over SockJS di `/ws`)
+
+```json
+{
+  "eventId": "8f1c…",
+  "type": "ORDER_CREATED",
+  "data": { "orderId": "3b2a…", "createdAt": "2026-11-23T03:15:00Z" },
+  "timestamp": "2026-11-23T03:15:00Z"
+}
+```
+
+Hanya untuk order baru dari checkout — bukan order yang dibuat agen lewat Chat, abandoned cart, edit, atau konfirmasi. `eventId` unik per event dan dipakai untuk de-duplikasi. Waktunya ISO-8601 **UTC**. Event yang terjadi saat koneksi putus tidak dikirim ulang.
 | `ChatType` | message type for `/send-message` (e.g. text/media) |
 | `ChatStatus` | conversation chat status (see `GET /chat/status`) |
 
@@ -166,14 +179,14 @@ Date params use the format **`yyyy-MM-dd HH:mm:ss`** (order filters) or **`yyyy-
 | Method | Path | Auth | Params / Body | Response `data` |
 |---|---|---|---|---|
 | POST | `/produk` | Auth | Body `AddProdukDto` (see below) | saved product |
-| GET | `/produk` | Auth | `workspaceId:Long`, `page`, `limit`, `search?` | Page of product list |
+| GET | `/produk` | Auth | `workspaceId:Long`, `page`, `limit`, `search?`, `tanggalAwalOrder?`, `tanggalAkhirOrder?` | Page of product list; kedua tanggal hanya menyaring kolom statistik, bukan daftar produknya |
 | GET | `/produk/{id}` | Auth | path `id:UUID` | product detail |
 | GET | `/produk/{id}/attribut` | Auth | path `id:UUID` | product attributes list |
 | GET | `/produk/{id}/pembayaran` | Auth | path `id:UUID` | product payment options |
 | GET | `/produk/checkout` | **Public** | `urlCheckout:String` | checkout product detail |
 | POST | `/produk/delete` | Auth | Body `List<UUID>` (product ids) | `null` |
 | GET | `/produk/copy` | Auth | `idProduk:UUID` | copied product |
-| GET | `/produk/list-dropdown` | Auth | `workspaceId:Long` | product dropdown list |
+| GET | `/produk/list-dropdown` | Auth | `workspaceId:Long`, `search?`, `page?`, `limit?` | product dropdown list — array without `page`, Spring Page with it |
 
 **`AddProdukDto`:** `id?:UUID`, `idWorkspace:Long`, `namaProduk`, `urlCheckout`, `gambarProduk:[String]`, `poinFitur:[String]`, `atributProduk:[AtributProdukDto]`, `pembayaran:[PembayaranDto]`, `idGudang:Long`, `formConfig:[ProdukFormConfigDto]`, `ekstra:[ProdukEkstraDto]`, `narasiTombol`, `testimoni:[ProdukTestimoniDto]`, `facebookPixelId`, `googleGtmId`, `embededCheckoutScript`, `embededPurchaseScript`.
 
@@ -186,11 +199,14 @@ Nested:
 
 > Image/media URLs submitted as full public URLs are converted to storage paths on save and returned as public URLs on read.
 
+> **Dibutuhkan dari backend — pembatasan peran `CUSTOMER_SERVICE`.** Dashboard sudah menyembunyikan tambah, ubah, duplikat, dan hapus produk untuk peran ini (CS hanya mendapat halaman detail baca-saja), tetapi itu hanya penyembunyian di UI. Token CS masih bisa memanggil `POST /produk`, `POST /produk/delete`, dan `GET /produk/copy` langsung. Ketiga endpoint tersebut perlu menolak peran `CUSTOMER_SERVICE` di sisi server.
+
 ### 6.6 Order — `/order`
 
 | Method | Path | Auth | Params / Body | Response `data` |
 |---|---|---|---|---|
 | GET | `/order` | Auth | `workspaceId:Long`, `page`, `limit`, `idProvinsi?`, `idKota?`, `idKecamatan?`, `status?:OrderStatus`, `jenisPembayaran?:JenisPembayaran`, `statusEkspor?:Boolean`, `tanggalAwalPaid?`, `tanggalAkhirPaid?`, `tanggalAwalOrder?`, `tanggalAkhirOrder?`, `search?`, `isDouble?:Boolean` | Page of order list |
+| | | | `idProvinsi`, `idKota`, `idKecamatan`, `status`, `jenisPembayaran` menerima banyak nilai sebagai satu string dipisah koma (mis. `status=PAID,UNPAID`). `idKota` hanya valid bila `idProvinsi` berisi tepat 1 nilai, `idKecamatan` bila `idKota` berisi tepat 1 nilai — jika tidak, backend menolak dengan `FILTER_LOCATION_CONFLICT`. | |
 | GET | `/order/export` | Auth | same filters as `/order`, including `isDouble?` (no paging) | **binary `.xlsx`** (not envelope) |
 | GET | `/order/abandoned` | Auth | `workspaceId:Long`, `page`, `limit`, `namaKonsumen?`, `nomorWhatsapp?` | Page of abandoned orders |
 | GET | `/order/abandoned/{idAbandonedOrder}` | Auth | path `idAbandonedOrder:UUID` | abandoned order detail |
@@ -201,6 +217,8 @@ Nested:
 | GET | `/order/{id}/logs` | Auth | path `id:UUID` | order activity logs |
 | GET | `/order/status` | Auth | — | List of `OrderStatus` values |
 | POST | `/order/abandoned/delete` | Auth | Body `List<DeleteAbandonedOrder {id:UUID}>` | `null` |
+
+> **Dibutuhkan dari backend — pembatasan peran `CUSTOMER_SERVICE`.** Menghapus pesanan dilakukan dengan mengubah statusnya menjadi `DELETE`. Dashboard sudah membuang status itu dari dropdown aksi (massal maupun per baris) untuk peran CS, dan `POST /order/abandoned/delete` tidak pernah ditawarkan kepadanya. Keduanya masih bisa dipanggil langsung dengan token CS, jadi `POST /order/update`, `POST /order/update-bulk` (khusus status `DELETE`), dan `POST /order/abandoned/delete` perlu menolak peran `CUSTOMER_SERVICE` di sisi server.
 
 > **Order code format:** new orders get a 9-char code `YYMMXXXXX` (2-digit year + 2-digit month + 5-digit per-month sequence), e.g. `260600001`. Generated server-side; treat as opaque.
 
@@ -231,6 +249,8 @@ Nested:
 | GET | `/master/facebook-pixel` | Auth | `facebookPixelId:String` | facebook pixel data |
 | GET | `/master/google-gtm` | Auth | `googleGtmId:String` | google GTM data |
 | POST | `/master/upload-file` | Auth | `file` (multipart) | public media URL (string) — default media bucket |
+
+> **Batas ukuran.** Lampiran chat dibatasi `MAX_FILE_BYTES` di sisi klien, mengikuti `spring.servlet.multipart.max-file-size` (10 MB saat ditulis). Keduanya harus bergerak bersama: menaikkan batas klien saja hanya memindahkan kegagalan menjadi 413 setelah user menunggu unggahan, dan `max-request-size` perlu ikut dinaikkan karena ia menolak lebih dulu.
 | POST | `/master/saktiform-media` | Auth | `file` (multipart) | public media URL (string) — product bucket (moved from `/produk/uploadFile`) |
 | POST | `/master/ai-key` | Auth | Body `SetAiKeyPayload {key:String}` | saved config |
 | GET | `/master/ai-key` | Auth | — | AI key config (string) |
@@ -276,6 +296,8 @@ Nested:
 | POST | `/conversation/select-order` | Auth | Body `ConversationSelectOrder {conversationId:UUID, orderId:UUID}` | `null` |
 | POST | `/conversation/quick-chat` | Auth | Body `QuickChatRequest {conversationId:UUID, templateId:UUID}` | `QuickChatResponse {message, mediaLinks[]}` — `mediaLinks` are the template images (public URLs), sendable as-is via `/send-message` (product-bucket images are copied to the chat bucket) |
 | POST | `/conversation/add-order` | Auth | Body `ChatAddOrderRequest {idProduk:UUID, idAtributProduk:UUID, namaLengkap, nomorWhatsapp, alamat, idProvinsi, idKota, idKecamatan, metodePembayaran, status:OrderStatus, notes?, diskon?:Long, source?}` | `null` |
+
+> **Dibutuhkan dari backend — `conversationId` pada `/conversation/add-order`.** Dashboard membuka form tambah pesanan dari sebuah percakapan (ikon keranjang di `ChatDetail`), tetapi DTO-nya tidak memuat `conversationId`, jadi frontend tidak punya cara menautkan pesanan baru ke percakapan asalnya. Penautan saat ini hanya bisa terjadi di sisi server lewat `nomorWhatsapp`. Kalau pesanan yang dibuat dari chat memang harus muncul di daftar order percakapan itu, `ChatAddOrderRequest` perlu menerima `conversationId`; frontend memegang nilainya dan sudah memakai query route untuk mengoper nama dan nomor ke form, jadi menambahkannya tinggal satu baris.
 | GET | `/agent` | Auth | `workspaceId:Long` | list of agents |
 | GET | `/chat/status` | Auth | — | list of `ChatStatus` values |
 

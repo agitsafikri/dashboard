@@ -14,6 +14,7 @@ import {
   MAX_FILE_BYTES,
   MAX_IMAGES,
   formatFileSize,
+  formatMaxFileSize,
   isAcceptedFile,
   isImageFile,
 } from '~/modules/chat/utils/attachment';
@@ -33,6 +34,9 @@ import cartPlus from 'icons/CartPlus.vue';
 import chatProcessingOutline from 'icons/ChatProcessingOutline.vue';
 import informationOutline from 'icons/InformationOutline.vue';
 import chevronLeft from 'icons/ChevronLeft.vue';
+import chevronRight from 'icons/ChevronRight.vue';
+import alertCircleOutline from 'icons/AlertCircleOutline.vue';
+import download from 'icons/Download.vue';
 import tagOutline from 'icons/TagOutline.vue';
 import imageOutline from 'icons/ImageOutline.vue';
 
@@ -113,38 +117,118 @@ let searchTimeout: any = null;
 const imageCount = computed(
   () => attachments.value.filter((a) => a.isImage).length
 );
-const hasDocument = computed(() => attachments.value.some((a) => !a.isImage));
+
+// PRATINJAU MEDIA
+
+// Tautan media yang gagal dimuat (kedaluwarsa, terhapus, salah bucket).
+// Tanpa catatan ini bubble-nya hanya menampilkan ikon gambar rusak tanpa
+// keterangan apa pun.
+const brokenMedia = ref<string[]>([]);
+
+const isMediaBroken = (link: string) => brokenMedia.value.includes(link);
+
+const markMediaBroken = (link: string) => {
+  if (link && !brokenMedia.value.includes(link)) brokenMedia.value.push(link);
+};
+
+// Nama berkas diambil dari URL-nya; sebelumnya semua dokumen tampil
+// sebagai "Buka Dokumen" tanpa petunjuk isinya.
+const mediaFileName = (link: string) => {
+  try {
+    const path = new URL(link, window.location.origin).pathname;
+    return decodeURIComponent(path.split('/').pop() || '') || 'Dokumen';
+  } catch (e) {
+    return 'Dokumen';
+  }
+};
+
+// Semua gambar di percakapan ini, urut sesuai riwayat — dipakai untuk
+// navigasi kiri/kanan di dalam pratinjau.
+const imageMessages = computed(() =>
+  ((props.chat?.history ?? []) as any[]).filter(
+    (m) => m.type === 'IMAGE' && m.mediaLink && !isMediaBroken(m.mediaLink)
+  )
+);
+
+const previewIndex = ref(-1);
+
+const previewImage = computed<any>(
+  () => imageMessages.value[previewIndex.value] ?? null
+);
+
+const isPreviewOpen = computed(
+  () => previewIndex.value >= 0 && !!previewImage.value
+);
+
+const openPreview = (msg: any) => {
+  previewIndex.value = imageMessages.value.findIndex((m) => m === msg);
+};
+
+const closePreview = () => {
+  previewIndex.value = -1;
+};
+
+const showPrevImage = () => {
+  if (previewIndex.value > 0) previewIndex.value -= 1;
+};
+
+const showNextImage = () => {
+  if (previewIndex.value < imageMessages.value.length - 1) {
+    previewIndex.value += 1;
+  }
+};
+
+const handlePreviewKey = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') closePreview();
+  else if (event.key === 'ArrowLeft') showPrevImage();
+  else if (event.key === 'ArrowRight') showNextImage();
+};
+
+// Listener hanya hidup selama pratinjau terbuka, supaya panah kiri/kanan
+// tidak mengganggu pengetikan di composer.
+watch(isPreviewOpen, (open) => {
+  if (open) window.addEventListener('keydown', handlePreviewKey);
+  else window.removeEventListener('keydown', handlePreviewKey);
+});
+// Video, audio, dan dokumen dikirim satu per satu (backend hanya menerima
+// satu URL untuk ketiganya), jadi lampiran non-gambar bersifat eksklusif:
+// tidak bisa lebih dari satu dan tidak bisa dicampur apa pun.
+const hasExclusiveFile = computed(() =>
+  attachments.value.some((a) => !a.isImage)
+);
 
 const triggerFileInput = () => {
   if (isSending.value) return;
   fileInputRef.value?.click();
 };
 
-const handleFileSelect = (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  const picked = Array.from(target.files ?? []);
-  // reset agar file yang sama bisa dipilih ulang
-  target.value = '';
-
+/**
+ * Satu pintu masuk lampiran, dipakai bersama oleh pemilih berkas dan
+ * drag-and-drop, supaya aturan jenis, ukuran, dan kuotanya tidak tercecer
+ * di dua tempat yang bisa berbeda.
+ */
+const addFiles = (picked: File[]) => {
   let quotaHit = false;
 
   for (const file of picked) {
     if (!isAcceptedFile(file)) {
-      alertStore.setAlert('Tipe file tidak didukung', 'danger');
+      alertStore.setAlert(`Tipe file ${file.name} tidak didukung`, 'danger');
       continue;
     }
 
     if (file.size > MAX_FILE_BYTES) {
-      alertStore.setAlert(`${file.name} melebihi 10 MB`, 'danger');
+      alertStore.setAlert(
+        `${file.name} melebihi ${formatMaxFileSize()}`,
+        'danger'
+      );
       continue;
     }
 
     const isImage = isImageFile(file);
 
-    // dokumen tidak boleh lebih dari satu & tidak boleh dicampur gambar
-    if ((!isImage || hasDocument.value) && attachments.value.length > 0) {
+    if ((!isImage || hasExclusiveFile.value) && attachments.value.length > 0) {
       alertStore.setAlert(
-        'Dokumen tidak dapat digabung dengan lampiran lain',
+        'Video, audio, dan dokumen harus dikirim satu per satu',
         'danger'
       );
       continue;
@@ -165,8 +249,91 @@ const handleFileSelect = (event: Event) => {
   }
 
   if (quotaHit) {
-    alertStore.setAlert(`Maksimal ${MAX_IMAGES} gambar per pengiriman`, 'danger');
+    alertStore.setAlert(
+      `Maksimal ${MAX_IMAGES} gambar per pengiriman`,
+      'danger'
+    );
   }
+};
+
+const handleFileSelect = (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  const picked = Array.from(target.files ?? []);
+  // reset agar file yang sama bisa dipilih ulang
+  target.value = '';
+
+  addFiles(picked);
+};
+
+// DRAG & DROP
+
+const isDraggingFile = ref(false);
+// Dihitung manual karena dragleave ikut menyala setiap kali kursor melewati
+// elemen anak; tanpa penghitung ini overlay-nya berkedip.
+let dragDepth = 0;
+
+// Komposer hanya ada di tab assigned dan percakapan yang belum ditutup.
+// Di luar itu berkas yang dijatuhkan tidak akan bisa dikirim, jadi lebih
+// baik tidak diterima sejak awal.
+const canAttach = computed(
+  () =>
+    props.activeTab === 'assigned' &&
+    props.chat?.status !== 'closed' &&
+    !isSending.value
+);
+
+// Menyeret teks atau tautan juga memicu event drag; hanya berkas yang
+// diperhatikan.
+const isFileDrag = (event: DragEvent) =>
+  Array.from(event.dataTransfer?.types ?? []).includes('Files');
+
+const handleDragEnter = (event: DragEvent) => {
+  if (!canAttach.value || !isFileDrag(event)) return;
+
+  event.preventDefault();
+  dragDepth += 1;
+  isDraggingFile.value = true;
+};
+
+const handleDragOver = (event: DragEvent) => {
+  if (!canAttach.value || !isFileDrag(event)) return;
+
+  // tanpa preventDefault di dragover, drop tidak pernah menyala dan browser
+  // membuka berkasnya di tab ini — percakapan serta draft ikut hilang
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+};
+
+const handleDragLeave = () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) isDraggingFile.value = false;
+};
+
+/**
+ * Tempel berkas dari clipboard: tangkapan layar, gambar yang disalin dari
+ * halaman web, atau berkas yang disalin dari file explorer. Lewat addFiles()
+ * juga, jadi batas jenis dan ukurannya sama dengan dua cara lainnya.
+ */
+const handlePaste = (event: ClipboardEvent) => {
+  if (!canAttach.value) return;
+
+  const files = Array.from(event.clipboardData?.files ?? []);
+  if (files.length === 0) return;
+
+  // Menyalin berkas dari file explorer ikut membawa namanya sebagai teks.
+  // Tanpa ini nama berkasnya nyangkut di kotak pesan.
+  event.preventDefault();
+  addFiles(files);
+};
+
+const handleDrop = (event: DragEvent) => {
+  dragDepth = 0;
+  isDraggingFile.value = false;
+
+  if (!canAttach.value || !isFileDrag(event)) return;
+
+  event.preventDefault();
+  addFiles(Array.from(event.dataTransfer?.files ?? []));
 };
 
 const newAttachmentId = () =>
@@ -210,7 +377,7 @@ const applyTemplateImages = (urls: string[]) => {
 
   if (locals.some((a) => !a.isImage)) {
     alertStore.setAlert(
-      'Hapus dokumen terlebih dahulu untuk menambahkan gambar template',
+      'Hapus lampiran video, audio, atau dokumen dulu untuk menambahkan gambar template',
       'danger'
     );
     return;
@@ -260,27 +427,28 @@ const handleScroll = (e: Event) => {
   }
 };
 
-// Watcher History untuk Infinite Scroll
+// Watcher History untuk Infinite Scroll.
+//
+// Yang diamati panjangnya, bukan array-nya. Dengan `deep: true` pada array
+// yang dimutasi di tempat, Vue memberi referensi yang sama untuk nilai
+// baru dan lama — sehingga perbandingan panjang di sini dulu selalu salah
+// dan tidak pernah ada scroll ke bawah saat pesan masuk.
 watch(
-  () => props.chat?.history,
-  async (newHistory, oldHistory) => {
+  () => props.chat?.history?.length ?? 0,
+  async (newLength, oldLength) => {
     await nextTick();
     if (!chatContainer.value) return;
 
     if (previousScrollHeight.value > 0) {
+      // memuat pesan lama: pertahankan posisi baca
       const heightDifference =
         chatContainer.value.scrollHeight - previousScrollHeight.value;
       chatContainer.value.scrollTop = heightDifference;
       previousScrollHeight.value = 0;
-    } else if (
-      newHistory &&
-      oldHistory &&
-      newHistory.length > oldHistory.length
-    ) {
+    } else if (newLength > oldLength) {
       scrollToBottom();
     }
-  },
-  { deep: true }
+  }
 );
 
 // ACTION HANDLERS
@@ -600,6 +768,7 @@ const handleManualSearch = () => {
 onUnmounted(() => {
   if (searchTimeout) clearTimeout(searchTimeout);
   clearAttachments();
+  window.removeEventListener('keydown', handlePreviewKey);
 });
 
 // SELECT ORDER
@@ -641,6 +810,8 @@ watch(
       previousScrollHeight.value = 0;
       messageText.value = '';
       clearAttachments();
+      closePreview();
+      brokenMedia.value = [];
       isSending.value = false;
 
       await nextTick();
@@ -701,7 +872,34 @@ const formatChatDate = (dateString: string) => {
 </script>
 
 <template>
-  <div class="w-p-100 h-p-100 d-flex flex-direction-column">
+  <div
+    class="w-p-100 h-p-100 d-flex flex-direction-column position-relative"
+    @dragenter="handleDragEnter"
+    @dragover="handleDragOver"
+    @dragleave="handleDragLeave"
+    @drop="handleDrop">
+    <!-- Petunjuk jatuhkan berkas. Hanya tampil saat yang diseret memang
+         berkas dan percakapannya memang bisa dikirimi pesan. -->
+    <div
+      v-if="isDraggingFile"
+      class="position-absolute d-flex flex-direction-column align-items-center justify-content-center gap-10 z-5"
+      style="
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        background-color: rgba(255, 255, 255, 0.92);
+        border: 2px dashed #003e6a;
+        border-radius: 8px;
+        pointer-events: none;
+      ">
+      <paperclip class="primary" style="width: 32px; height: 32px" />
+      <span class="fw-bold primary">Lepaskan berkas untuk melampirkan</span>
+      <span class="fz-px-12 neutral-500">
+        Gambar, video, audio, atau dokumen &middot; maks
+        {{ formatMaxFileSize() }}
+      </span>
+    </div>
     <div class="d-flex flex-direction-column h-p-100">
       <!-- HEADER -->
       <div class="d-flex align-items-center neutral-200-bg">
@@ -742,7 +940,7 @@ const formatChatDate = (dateString: string) => {
               </div>
             </div>
 
-            <p v-else class="fw-bold fz-px-12 danger m-0 mt-5">
+            <p v-else class="fw-bold fz-px-12 danger m-0 m-5-top">
               Belum ada produk dipilih
             </p>
           </div>
@@ -782,7 +980,7 @@ const formatChatDate = (dateString: string) => {
         @scroll="handleScroll">
         <div
           v-if="(chat as any).isLoadingMore"
-          class="text-center p-10 neutral-400 fz-px-12">
+          class="text-align-center p-10 neutral-400 fz-px-12">
           Memuat pesan lama...
         </div>
 
@@ -808,7 +1006,7 @@ const formatChatDate = (dateString: string) => {
                 :class="msg.isCustomer ? 'neutral-100-bg' : 'primary-100-bg'">
                 <div
                   v-if="msg.replyTo"
-                  class="p-8 mb-10 border-radius-4 d-flex flex-direction-column gap-2 cursor-pointer white-bg"
+                  class="p-8 m-10-bottom border-radius-4 d-flex flex-direction-column gap-2 cursor-pointer white-bg"
                   :class="
                     msg.isCustomer
                       ? 'border-left-neutral'
@@ -833,15 +1031,87 @@ const formatChatDate = (dateString: string) => {
                   {{ msg.text }}
                 </p>
 
+                <!-- media gagal dimuat: tautan kedaluwarsa atau berkas
+                     terhapus. Dulu hanya tampil ikon gambar rusak. -->
+                <div
+                  v-else-if="msg.mediaLink && isMediaBroken(msg.mediaLink)"
+                  class="m-10-bottom d-flex flex-direction-column gap-5">
+                  <div
+                    class="d-flex align-items-center gap-10 p-10 border-1-solid-neutral border-radius-4">
+                    <alertCircleOutline
+                      class="danger"
+                      style="width: 20px; height: 20px" />
+                    <div class="d-flex flex-direction-column">
+                      <span class="fw-bold fz-px-12">
+                        Media tidak dapat dimuat
+                      </span>
+                      <a
+                        :href="msg.mediaLink"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="fz-px-10 primary">
+                        Coba buka langsung
+                      </a>
+                    </div>
+                  </div>
+                  <p
+                    v-if="msg.text"
+                    class="m-0 fz-px-12"
+                    style="white-space: pre-line">
+                    {{ msg.text }}
+                  </p>
+                </div>
+
                 <div
                   v-else-if="msg.type === 'IMAGE'"
                   class="m-10-bottom d-flex flex-direction-column gap-5">
+                  <!-- tanpa w-p-100: lebar yang dipaksa 100% membuat gambar
+                       tinggi tergencet, karena max-height ikut memotongnya -->
                   <img
                     v-if="msg.mediaLink"
                     :src="msg.mediaLink"
                     alt="Gambar terkirim"
-                    class="border-radius-8 w-p-100 object-fit-cover"
-                    style="max-width: 250px; max-height: 250px" />
+                    class="border-radius-8 cursor-pointer"
+                    style="max-width: 250px; max-height: 250px"
+                    @click="openPreview(msg)"
+                    @error="markMediaBroken(msg.mediaLink)" />
+                  <p
+                    v-if="msg.text"
+                    class="m-0 fz-px-12"
+                    style="white-space: pre-line">
+                    {{ msg.text }}
+                  </p>
+                </div>
+
+                <div
+                  v-else-if="msg.type === 'VIDEO'"
+                  class="m-10-bottom d-flex flex-direction-column gap-5">
+                  <video
+                    v-if="msg.mediaLink"
+                    :src="msg.mediaLink"
+                    controls
+                    preload="metadata"
+                    class="border-radius-8"
+                    style="max-width: 280px; max-height: 280px"
+                    @error="markMediaBroken(msg.mediaLink)"></video>
+                  <p
+                    v-if="msg.text"
+                    class="m-0 fz-px-12"
+                    style="white-space: pre-line">
+                    {{ msg.text }}
+                  </p>
+                </div>
+
+                <div
+                  v-else-if="msg.type === 'AUDIO'"
+                  class="m-10-bottom d-flex flex-direction-column gap-5">
+                  <audio
+                    v-if="msg.mediaLink"
+                    :src="msg.mediaLink"
+                    controls
+                    preload="metadata"
+                    style="max-width: 260px"
+                    @error="markMediaBroken(msg.mediaLink)"></audio>
                   <p
                     v-if="msg.text"
                     class="m-0 fz-px-12"
@@ -858,7 +1128,7 @@ const formatChatDate = (dateString: string) => {
                     :href="msg.mediaLink"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="d-flex align-items-center gap-10 p-10 border-1-solid-neutral border-radius-4 text-decoration-none"
+                    class="d-flex align-items-center gap-10 p-10 border-1-solid-neutral border-radius-4 text-dcr-none"
                     :class="
                       msg.isCustomer
                         ? 'white-bg neutral-900'
@@ -867,7 +1137,9 @@ const formatChatDate = (dateString: string) => {
                     <paperclip style="width: 20px; height: 20px" />
 
                     <div class="d-flex flex-direction-column">
-                      <span class="fw-bold fz-px-12">Buka Dokumen</span>
+                      <span class="fw-bold fz-px-12 text-truncate-line">
+                        {{ mediaFileName(msg.mediaLink) }}
+                      </span>
                       <span class="fz-px-10 neutral-500 text-uppercase">{{
                         msg.type
                       }}</span>
@@ -895,7 +1167,7 @@ const formatChatDate = (dateString: string) => {
         </template>
         <div
           v-else-if="!isLoading"
-          class="flex-grow-1 d-flex flex-direction-column justify-content-center align-items-center text-center p-20 m-auto">
+          class="flex-grow-1 d-flex flex-direction-column justify-content-center align-items-center text-align-center p-20 m-auto">
           <chatProcessingOutline
             class="neutral-900 m-10-bottom"
             style="width: 56px; height: 56px" />
@@ -996,7 +1268,7 @@ const formatChatDate = (dateString: string) => {
                 </div>
                 <div
                   v-if="slashPagination.isLoading"
-                  class="p-8 text-center neutral-400 fz-em-07">
+                  class="p-8 text-align-center neutral-400 fz-em-07">
                   Memuat template lainnya...
                 </div>
               </div>
@@ -1029,7 +1301,7 @@ const formatChatDate = (dateString: string) => {
                     <div
                       v-if="!isSending"
                       @click="removeAttachment(item.id)"
-                      class="position-absolute danger-bg white border-radius-50 d-flex align-items-center justify-content-center cursor-pointer shadow-custom"
+                      class="position-absolute danger-bg white border-rounded d-flex align-items-center justify-content-center cursor-pointer shadow-custom"
                       style="
                         width: 20px;
                         height: 20px;
@@ -1107,6 +1379,7 @@ const formatChatDate = (dateString: string) => {
                   @keydown.down="handleSlashArrow($event, 1)"
                   @keydown.up="handleSlashArrow($event, -1)"
                   @keydown.esc="closeSlashCommand"
+                  @paste="handlePaste"
                   :placeholder="
                     attachments.length
                       ? 'Tambahkan keterangan (opsional)...'
@@ -1117,9 +1390,13 @@ const formatChatDate = (dateString: string) => {
 
                 <sendVariantOutline
                   @click="handleSendClick"
-                  :style="isSending ? 'right: 12px; opacity: .5' : 'right: 12px'"
+                  :style="
+                    isSending
+                      ? 'right: 12px; bottom: 6px; opacity: .5'
+                      : 'right: 12px; bottom: 6px'
+                  "
                   :class="isSending ? 'cursor-not-allowed' : 'cursor-pointer'"
-                  class="primary position-absolute bottom-6" />
+                  class="primary position-absolute" />
               </div>
             </div>
           </div>
@@ -1158,19 +1435,19 @@ const formatChatDate = (dateString: string) => {
           v-model="templateSearchQuery"
           placeholder="Cari template..." />
 
-        <div v-if="isLoadingTemplates" class="text-center p-10 neutral-500">
+        <div v-if="isLoadingTemplates" class="text-align-center p-10 neutral-500">
           Memuat list template...
         </div>
 
         <div
           v-if="isGeneratingTemplate"
-          class="text-center p-10 primary fw-bold">
+          class="text-align-center p-10 primary fw-bold">
           Sedang membuat pesan...
         </div>
 
         <div
           v-else-if="!isLoadingTemplates && templateList.length === 0"
-          class="text-center p-10 neutral-500">
+          class="text-align-center p-10 neutral-500">
           Tidak ada template ditemukan.
         </div>
 
@@ -1183,9 +1460,11 @@ const formatChatDate = (dateString: string) => {
             v-for="item in templateList"
             :key="item.id"
             @click="!isGeneratingTemplate && handleSelectTemplate(item)"
-            class="border-1-solid-neutral p-10 cursor-pointer hover-bg-neutral-50 border-radius-4 mb-5 transition-all"
-            :class="{ 'opacity-50 cursor-not-allowed': isGeneratingTemplate }">
-            <div class="fw-bold fz-px-14 mb-2">{{ item.namaTemplate }}</div>
+            class="template-item border-1-solid-neutral p-10 cursor-pointer border-radius-4 m-5-bottom transition-all"
+            :class="{ 'is-disabled cursor-not-allowed': isGeneratingTemplate }">
+            <div class="fw-bold fz-px-14 m-2-bottom">
+              {{ item.namaTemplate }}
+            </div>
             <div class="fz-px-12 neutral-500 text-uppercase">
               {{ item.kategori }}
             </div>
@@ -1198,7 +1477,7 @@ const formatChatDate = (dateString: string) => {
           </div>
           <div
             v-if="historyPagination.isLoading"
-            class="text-center p-10 neutral-400 fz-px-12 mt-5">
+            class="text-align-center p-10 neutral-400 fz-px-12 m-5-top">
             Memuat template lainnya...
           </div>
         </div>
@@ -1213,6 +1492,71 @@ const formatChatDate = (dateString: string) => {
           @click="showFilterModal = false">
           Batal
         </ButtonCustom>
+      </div>
+    </template>
+  </Modal>
+
+  <!-- Pratinjau gambar. Memakai ulang komponen Modal yang ada, bukan pustaka
+       lightbox baru. Klik di luar kartu menutup pratinjau. -->
+  <Modal
+    :visible="isPreviewOpen"
+    size="extra-large"
+    position="center"
+    @click.self="closePreview">
+    <template #content="{ class: cls }">
+      <div :class="cls" class="d-flex flex-direction-column gap-10">
+        <div class="d-flex align-items-center justify-content-space-between">
+          <span class="fz-px-12 neutral-500">
+            Gambar {{ previewIndex + 1 }} dari {{ imageMessages.length }}
+          </span>
+
+          <div class="d-flex align-items-center gap-10">
+            <a
+              v-if="previewImage"
+              :href="previewImage.mediaLink"
+              :download="mediaFileName(previewImage.mediaLink)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="d-flex align-items-center gap-5 primary fz-px-12 fw-bold text-dcr-none">
+              <download style="width: 18px; height: 18px" />
+              Unduh
+            </a>
+            <ButtonCustom type="outline" @click="closePreview">
+              Tutup
+            </ButtonCustom>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center justify-content-center gap-10">
+          <chevronLeft
+            v-if="imageMessages.length > 1"
+            class="cursor-pointer flex-shrink-0"
+            :style="{ opacity: previewIndex <= 0 ? 0.3 : 1 }"
+            @click="showPrevImage" />
+
+          <img
+            v-if="previewImage"
+            :src="previewImage.mediaLink"
+            alt="Pratinjau gambar"
+            class="border-radius-8 object-contain"
+            style="max-width: 100%; max-height: 60vh"
+            @error="markMediaBroken(previewImage.mediaLink)" />
+
+          <chevronRight
+            v-if="imageMessages.length > 1"
+            class="cursor-pointer flex-shrink-0"
+            :style="{
+              opacity: previewIndex >= imageMessages.length - 1 ? 0.3 : 1,
+            }"
+            @click="showNextImage" />
+        </div>
+
+        <p
+          v-if="previewImage?.text"
+          class="m-0 fz-px-12 text-align-center"
+          style="white-space: pre-line">
+          {{ previewImage.text }}
+        </p>
       </div>
     </template>
   </Modal>
@@ -1248,6 +1592,16 @@ const formatChatDate = (dateString: string) => {
 .slash-command-item:hover,
 .slash-command-item--active {
   background-color: #e1f1fa;
+}
+
+/* Sorotan dan peredupan satu baris template. Keduanya tinggal di sini,
+   bukan jadi utilitas: tidak ada keluarga hover-* di bases, dan skala
+   opacity di object.scss hanya mengenal 0 dan 1. */
+.template-item:hover {
+  background-color: #f5f5f5;
+}
+.template-item.is-disabled {
+  opacity: 0.5;
 }
 
 @media (max-width: 768px) {

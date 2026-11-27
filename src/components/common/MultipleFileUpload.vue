@@ -170,7 +170,9 @@ watch(
               {{ file.name || '' }}
             </p>
           </div>
-          <div class="overlay" style="z-index: 1">
+          <!-- ikon hapus bukan elemen form, jadi tidak ikut mati oleh
+               fieldset[disabled] maupun atribut disabled -->
+          <div class="overlay" style="z-index: 1" v-if="!disabled">
             <trash-can-outline
               class="danger"
               @click="removeFile(Number(index))" />
@@ -197,7 +199,7 @@ watch(
       <div
         class="file-input-wrap"
         :style="generateStyle()"
-        v-if="!localFiles || localFiles.length < maxFiles">
+        v-if="!disabled && (!localFiles || localFiles.length < maxFiles)">
         <div class="skeleton w-p-100 h-p-100" v-if="loading" />
         <div
           class="w-p-100 h-p-100 d-flex align-items-center justify-content-center flex-direction-column p-16 cursor-pointer"

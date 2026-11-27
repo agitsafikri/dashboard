@@ -33,21 +33,26 @@ $displayValues: flex, inline-flex, inline, block, inline-block, table,
 }
 
 // align items
-@each $value in flex-start, flex-end, center, baseline, stretch {
+// start/end ikut disertakan seperti pada justify-content di atas: keduanya
+// ejaan sah untuk properti ini dan dipakai bergantian di templat.
+@each $value in flex-start, flex-end, center, baseline, stretch, start, end
+{
   .align-items-#{$value} {
     align-items: #{$value};
   }
 }
 
 // align self
-@each $value in flex-start, flex-end, center, baseline, stretch {
+@each $value in flex-start, flex-end, center, baseline, stretch, start, end
+{
   .align-self-#{$value} {
     align-self: #{$value};
   }
 }
 
 // align content
-@each $value in flex-start, flex-end, center, baseline, stretch {
+@each $value in flex-start, flex-end, center, baseline, stretch, start, end
+{
   .align-content-#{$value} {
     align-content: #{$value};
   }
@@ -98,16 +103,34 @@ $displayValues: flex, inline-flex, inline, block, inline-block, table,
 }
 
 // flex grow
-@for $i from 1 through 12 {
+// Mulai dari 0: flex-grow-0 dan flex-shrink-0 adalah nilai yang paling
+// sering dibutuhkan — menahan elemen agar tidak ikut melebar/menyusut.
+@for $i from 0 through 12 {
   .flex-grow-#{$i} {
     flex-grow: $i;
   }
 }
 
 // flex shrink
-@for $i from 1 through 12 {
+@for $i from 0 through 12 {
   .flex-shrink-#{$i} {
     flex-shrink: $i;
+  }
+}
+
+// grid template columns
+// minmax(0, 1fr), bukan 1fr: isi yang lebih lebar dari jatahnya — tabel, teks
+// panjang tanpa spasi — akan melebarkan kolom 1fr dan merusak pembagiannya.
+@for $i from 1 through 12 {
+  .grid-template-columns-#{$i} {
+    grid-template-columns: repeat($i, minmax(0, 1fr));
+  }
+}
+
+// grid template rows
+@for $i from 1 through 12 {
+  .grid-template-rows-#{$i} {
+    grid-template-rows: repeat($i, minmax(0, 1fr));
   }
 }
 

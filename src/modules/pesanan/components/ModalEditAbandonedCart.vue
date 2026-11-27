@@ -92,7 +92,7 @@ const fetchDetail = async () => {
   }
 
   // 2. Fetch Product List
-  await produkStore.onList(workspaceId.value);
+  await fetchProducts(1);
   if (form.value.idProduk) {
     await produkStore.onGetProductAttribute(form.value.idProduk);
     await produkStore.onGetProductPayment(form.value.idProduk);
@@ -111,6 +111,80 @@ const fetchDetail = async () => {
   loading.value = false;
 };
 
+/**
+ * Opsi produk dipegang modal ini sendiri. `produkStore.availableProducts`
+ * diisi `onList()` yang menarik seluruh produk sekaligus; menggantinya
+ * dengan satu halaman hasil pencarian akan mempengaruhi pemakai lain state
+ * itu.
+ */
+const PRODUK_LIMIT = 20;
+
+const productOptions = ref<{ name: string; value: any }[]>([]);
+const productKeyword = ref('');
+const productPage = ref(1);
+const productLast = ref(true);
+const isLoadingProducts = ref(false);
+
+// Nomor urut permintaan: respons lama yang datang belakangan diabaikan
+// supaya hasil "ka" tidak menimpa hasil "kaos".
+let productRequestId = 0;
+
+/** produk yang menunggu konfirmasi sebelum benar-benar diganti */
+const pendingProduct = ref<any>(null);
+
+/**
+ * Satu halaman opsi produk, dengan pencarian ke server. Nama produk yang
+ * sedang terpasang tetap tampil karena dibaca dari detail abandoned cart,
+ * bukan dicari di daftar opsi.
+ */
+const fetchProducts = async (page = 1) => {
+  const requestId = ++productRequestId;
+  isLoadingProducts.value = true;
+
+  const response = await produkStore.onDropdownPage({
+    workspaceId: workspaceId.value,
+    search: productKeyword.value,
+    page,
+    limit: PRODUK_LIMIT,
+  });
+
+  // Sudah ada permintaan yang lebih baru; hasil ini tidak boleh menimpanya.
+  if (requestId !== productRequestId) return;
+
+  isLoadingProducts.value = false;
+  if (!response?.success) return;
+
+  const mapped = (response.data?.content ?? []).map((item: any) => ({
+    name: item.namaProduk,
+    value: item.id,
+  }));
+
+  productOptions.value =
+    page === 1
+      ? mapped
+      : [
+          ...productOptions.value,
+          ...mapped.filter(
+            (item: any) =>
+              !productOptions.value.some((opt) => opt.value === item.value)
+          ),
+        ];
+
+  productPage.value = page;
+  productLast.value = response.data?.last ?? true;
+};
+
+const handleSearchProduct = (keyword: string) => {
+  productKeyword.value = keyword;
+  fetchProducts(1);
+};
+
+const handleLoadMoreProduct = () => {
+  if (isLoadingProducts.value || productLast.value) return;
+
+  fetchProducts(productPage.value + 1);
+};
+
 const resetSelectedVariation = () => {
   form.value.idAtributProduk = '';
   selectedVariation.value = null;
@@ -124,13 +198,31 @@ const getVariationPrice = (id: string) => {
   return produkStore.availableAttributes.find((attr) => attr.value === id)
     ?.harga;
 };
-const handleSelectProduct = (selected: any) => {
+const applyProduct = (selected: any) => {
   selectedProduct.value = selected.name;
   form.value.idProduk = selected.value;
   produkStore.onGetProductAttribute(selected.value);
   produkStore.onGetProductPayment(selected.value);
   resetSelectedVariation();
   resetSelectedPayment();
+};
+
+/**
+ * Sama seperti di ubah pesanan: mengganti produk ikut membuang variasi dan
+ * metode pembayaran yang sudah terisi, jadi ditahan dulu dengan
+ * konfirmasi. Pengisian pertama tidak membuang apa pun, jadi tidak ditanya.
+ */
+const handleSelectProduct = (selected: any) => {
+  if (String(selected.value) === String(form.value.idProduk)) return;
+  if (!form.value.idProduk) return applyProduct(selected);
+
+  pendingProduct.value = selected;
+};
+
+const confirmChangeProduct = () => {
+  if (pendingProduct.value) applyProduct(pendingProduct.value);
+
+  pendingProduct.value = null;
 };
 const handleSelectVariation = (selected: any) => {
   selectedVariation.value = selected.name;
@@ -252,7 +344,7 @@ onMounted(() => {
     @close="emit('close')">
     <template #header="{ class: cls }">
       <div :class="cls">
-        <span class="fw-bold fz-18 primary">Edit Pesanan</span>
+        <span class="fw-bold fz-px-18 primary">Edit Pesanan</span>
       </div>
     </template>
 
@@ -294,6 +386,7 @@ onMounted(() => {
               <SelectCustom
                 label="Provinsi"
                 required
+                is-combobox
                 :list="locationStore.provinces"
                 :selected="form.idProvinsi"
                 :ro-value="selectedProvince"
@@ -304,6 +397,7 @@ onMounted(() => {
               <SelectCustom
                 label="Kota/Kabupaten"
                 required
+                is-combobox
                 :list="locationStore.cities"
                 :selected="form.idKota"
                 :ro-value="selectedCity"
@@ -315,6 +409,7 @@ onMounted(() => {
               <SelectCustom
                 label="Kecamatan"
                 required
+                is-combobox
                 :list="locationStore.districts"
                 :selected="form.idKecamatan"
                 :ro-value="selectedDistrict"
@@ -331,14 +426,18 @@ onMounted(() => {
                 label="Produk"
                 required
                 is-combobox
-                :list="produkStore.availableProducts"
+                :list="productOptions"
                 :selected="form.idProduk"
                 :ro-value="selectedProduct"
-                is-search-internal
-                @select="handleSelectProduct"
+                is-find-external
+                :options-loading="isLoadingProducts"
+                :has-more="!productLast"
                 :message="info.idProduk.message"
                 :message-type="info.idProduk.type"
-                placeholder="Pilih Produk" />
+                placeholder="Cari atau pilih produk"
+                @find-external="handleSearchProduct"
+                @load-more="handleLoadMoreProduct"
+                @select="handleSelectProduct" />
               <SelectCustom
                 label="Variasi"
                 required
@@ -370,6 +469,32 @@ onMounted(() => {
         </ButtonCustom>
         <ButtonCustom color="primary" @click="submit" :loading="loading">
           Simpan
+        </ButtonCustom>
+      </div>
+    </template>
+  </Modal>
+
+  <Modal :visible="!!pendingProduct" size="small" position="center">
+    <template #header="{ class: cls }">
+      <div class="d-flex align-items-center" :class="cls">
+        <span class="fw-bold">Ubah Produk</span>
+      </div>
+    </template>
+    <template #content="{ class: cls }">
+      <p :class="cls" class="text-align-center p-20-y fz-px-16">
+        Apakah kamu yakin ingin merubah produk?
+      </p>
+    </template>
+    <template #action="{ class: cls }">
+      <div class="d-flex justify-content-center gap-10" :class="cls">
+        <ButtonCustom
+          type="outline"
+          color="danger"
+          @click="pendingProduct = null">
+          Batal
+        </ButtonCustom>
+        <ButtonCustom color="primary" @click="confirmChangeProduct">
+          Ya
         </ButtonCustom>
       </div>
     </template>

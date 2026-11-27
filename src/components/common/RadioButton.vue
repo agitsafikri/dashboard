@@ -37,7 +37,7 @@ const onInput = (event: any) => {
       {{ prop.label }}
     </label>
     <div v-if="prop.withError" class="m-4-left">
-      <p class="color-danger" :class="prop.error ? '' : 'opacity-0'">
+      <p class="danger" :class="prop.error ? '' : 'opacity-0'">
         {{ prop.errorMsg }}
       </p>
     </div>

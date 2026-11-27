@@ -9,6 +9,13 @@
   bottom: 0 !important;
 }
 
+// Menempelkan tepi kanan sekaligus melepas tepi kiri — tanpa `left: auto`
+// elemen yang sudah punya left tetap melar ke kiri dan right-nya tak terasa.
+.position-right {
+  right: 0 !important;
+  left: auto !important;
+}
+
 // z-index
 @for $i from 0 through 5 {
   .z-#{$i} {

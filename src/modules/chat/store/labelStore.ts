@@ -13,7 +13,7 @@ export const useLabelStore = defineStore('labelStore', {
 
   getters: {
     workspaceId(): any {
-      return useAuthStore().user.activeWorkspace.id
+      return useAuthStore().user.activeWorkspace?.id
     },
   },
 

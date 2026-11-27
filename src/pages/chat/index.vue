@@ -138,6 +138,26 @@ const tryConnectSocket = () => {
     connectGlobal(String(workspaceId), (socketEvent: any) => {
       chatStore.handleWebSocketEvent(socketEvent);
 
+      // Percakapan yang diambil alih orang lain atau ditutup hilang dari
+      // daftar, tapi dulu tetap terbuka di layar — agen bisa mengetik ke
+      // percakapan yang sudah bukan miliknya.
+      if (socketEvent.type === 'CONVERSATION_REMOVED') {
+        const removedId =
+          socketEvent.data?.conversationId || socketEvent.data?.id;
+
+        if (
+          selectedChat.value &&
+          String(selectedChat.value.id) === String(removedId)
+        ) {
+          handleBack();
+          alertStore.setAlert(
+            'Percakapan ini sudah tidak tersedia.',
+            'info'
+          );
+          return;
+        }
+      }
+
       if (
         selectedChat.value &&
         socketEvent.data &&
@@ -244,27 +264,28 @@ const handleUnreadFilterChange = async (status: boolean | undefined) => {
   ]);
 };
 
-const handleScrollList = async (event: Event) => {
-  const target = event.target as HTMLElement;
-  if (target.scrollTop + target.clientHeight >= target.scrollHeight - 10) {
-    if (isLoadMore.value) return;
+// ChatList yang memutuskan kapan perlu halaman berikutnya (ia yang
+// memegang elemen scroll-nya); di sini tinggal soal masih ada atau tidak.
+const handleLoadMore = async () => {
+  if (isLoadMore.value) return;
 
-    const isAssigned = activeTab.value === 'assigned';
-    const pagination = isAssigned
-      ? chatStore.paginationAssigned
-      : chatStore.paginationUnassigned;
+  const isAssigned = activeTab.value === 'assigned';
+  const pagination = isAssigned
+    ? chatStore.paginationAssigned
+    : chatStore.paginationUnassigned;
 
-    if (pagination.page < pagination.totalPages) {
-      isLoadMore.value = true;
-      const filters = getFilters();
+  if (pagination.page >= pagination.totalPages) return;
 
-      if (isAssigned)
-        await chatStore.fetchAssignedChats(pagination.page + 1, 10, filters);
-      else
-        await chatStore.fetchUnassignedChats(pagination.page + 1, 10, filters);
-      isLoadMore.value = false;
-    }
+  isLoadMore.value = true;
+  const filters = getFilters();
+
+  if (isAssigned) {
+    await chatStore.fetchAssignedChats(pagination.page + 1, 10, filters);
+  } else {
+    await chatStore.fetchUnassignedChats(pagination.page + 1, 10, filters);
   }
+
+  isLoadMore.value = false;
 };
 
 const handleSelectChat = async (chat: ChatItem) => {
@@ -409,12 +430,10 @@ const handleSelectChat = async (chat: ChatItem) => {
             (m: any) => String(m.id) === String(incomingMsg.id)
           );
           if (!exists) {
+            // Scroll ke bawah ditangani ChatDetail lewat watcher panjang
+            // history. Sebelumnya di sini ada setTimeout + querySelector
+            // global karena watcher-nya tidak pernah menyala.
             actualChat.history.push(incomingMsg);
-            setTimeout(() => {
-              const chatContainer = document.querySelector('.custom-scrollbar');
-              if (chatContainer)
-                chatContainer.scrollTop = chatContainer.scrollHeight;
-            }, 100);
           }
         }
       } else if (
@@ -543,12 +562,13 @@ const handleSendMessage = async (
     const uploadedById = new Map<string, string>();
 
     if (locals.length > 0) {
-      const { urls, failedCount } = await chatStore.uploadChatFiles(
-        locals.map((a) => a.file)
-      );
+      const { urls, failedCount, firstError } =
+        await chatStore.uploadChatFiles(locals.map((a) => a.file));
+
       if (failedCount > 0) {
         alertStore.setAlert(
-          `${failedCount} file gagal diunggah. Silahkan coba lagi.`,
+          firstError ||
+            `${failedCount} file gagal diunggah. Silahkan coba lagi.`,
           'danger'
         );
         return done({ ok: false });
@@ -613,7 +633,10 @@ const handleTakeover = async () => {
         selectedChat.value = chatToKeep;
       }, 50);
     } else {
-      alert('Gagal mengambil alih chat: ' + res.message);
+      alertStore.setAlert(
+        res.message || 'Gagal mengambil alih chat',
+        'danger'
+      );
     }
   } catch (error) {
     console.error('Error System:', error);
@@ -639,7 +662,7 @@ const handleBack = () => {
 
     <div v-else class="d-flex h-dvh-90 white-bg border-1-solid-neutral">
       <div
-        class="chat-list-wrapper h-full d-flex flex-direction-column"
+        class="chat-list-wrapper h-p-100 d-flex flex-direction-column"
         :class="{ 'mobile-hidden': selectedChat }">
         <ChatList
           :chats="displayedChats"
@@ -652,15 +675,16 @@ const handleBack = () => {
           @search="handleChatListSearch"
           @apply-filter="handleApplyFilter"
           @filter-unread="handleUnreadFilterChange"
-          @load-more="handleScrollList" />
+          :is-loading="chatStore.loading"
+          @load-more="handleLoadMore" />
 
-        <div v-if="isLoadMore" class="p-10 text-center fz-px-12 neutral-500">
+        <div v-if="isLoadMore" class="p-10 text-align-center fz-px-12 neutral-500">
           Memuat lebih banyak...
         </div>
       </div>
 
       <div
-        class="chat-detail-wrapper h-full"
+        class="chat-detail-wrapper h-p-100"
         :class="{ 'mobile-hidden': !selectedChat }">
         <ChatDetail
           v-if="selectedChat"

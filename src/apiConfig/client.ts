@@ -36,7 +36,10 @@ const generateInstance = (baseURL: string | undefined) => {
   http.interceptors.response.use(
     (response) => response,
     (error) => {
-      if (error.response.status === 401) {
+      // Pada error jaringan, timeout, dan CORS, error.response tidak ada.
+      // Tanpa optional chaining interceptor ini melempar TypeError dan
+      // error aslinya hilang, sehingga semua kegagalan terlihat sama.
+      if (error.response?.status === 401) {
         const store = useAuthStore();
         store.token = null;
       }

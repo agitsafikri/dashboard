@@ -1,22 +1,40 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import { useProdukStore } from '~/modules/produk/stores/produkStore';
 import { useAuthStore } from '~/modules/auth/stores/authStore';
 import { useOrderStore } from '~/modules/chat/store/orderStore';
-import { useLocationStore } from '~/modules/chat/store/locationStore';
+import { useChatLocationStore } from '~/modules/chat/store/locationStore';
 
 import AddOrder from '~/modules/chat/components/form/AddOrder.vue';
 
+const route = useRoute();
 const router = useRouter();
 const produkStore = useProdukStore();
 const authStore = useAuthStore();
 const orderStore = useOrderStore();
-const locationStore = useLocationStore();
+const alertStore = useAlertStore();
+const locationStore = useChatLocationStore();
 
-const { items: products } = storeToRefs(produkStore);
+/**
+ * Opsi produk dipegang halaman ini, bukan dibaca dari `produkStore.items`.
+ * State itu milik daftar produk di menu Produk — dipakai bersama berarti
+ * membuka halaman ini menimpa daftar yang sedang digulir di sana, dan
+ * sebaliknya.
+ */
+const PRODUK_LIMIT = 20;
+
+const productOptions = ref<{ name: string; value: any }[]>([]);
+const productKeyword = ref('');
+const productPage = ref(1);
+const productLast = ref(true);
+const isLoadingProducts = ref(false);
+
+// Nomor urut permintaan: respons lama yang datang belakangan diabaikan
+// supaya hasil "ka" tidak menimpa hasil "kaos".
+let productRequestId = 0;
 const { provinces, cities, districts } = storeToRefs(locationStore);
 
 const formData = reactive({
@@ -56,12 +74,77 @@ const statusOrderList = [
 ];
 
 onMounted(async () => {
-  const workspaceId = authStore.user.activeWorkspace?.id;
-  if (workspaceId) {
-    await produkStore.onIndex({ page: 1, limit: 100, workspaceId });
+  // ChatDetail sudah mengirim nama dan nomor lewat query saat membuka
+  // halaman ini; sebelumnya query itu tidak pernah dibaca sehingga agen
+  // harus mengetik ulang data yang sudah ada di layar sebelumnya.
+  if (typeof route.query.name === 'string') {
+    formData.nama = route.query.name;
   }
+
+  if (typeof route.query.phone === 'string') {
+    formData.nomorHandphone = route.query.phone;
+  }
+
+  await fetchProducts(1);
   await locationStore.fetchProvinces();
 });
+
+/**
+ * Satu halaman opsi produk. Sebelumnya seluruh produk ditarik sekaligus
+ * dengan limit 1000 lewat `/produk` — berat, dan tetap memotong workspace
+ * yang produknya lebih dari itu. `/produk/list-dropdown` memang untuk ini:
+ * payload-nya hanya id dan nama, serta menerima pencarian dan halaman.
+ */
+const fetchProducts = async (page = 1) => {
+  const workspaceId = authStore.user.activeWorkspace?.id;
+  if (!workspaceId) return;
+
+  const requestId = ++productRequestId;
+  isLoadingProducts.value = true;
+
+  const response = await produkStore.onDropdownPage({
+    workspaceId,
+    search: productKeyword.value,
+    page,
+    limit: PRODUK_LIMIT,
+  });
+
+  // Sudah ada permintaan yang lebih baru; hasil ini tidak boleh menimpanya.
+  if (requestId !== productRequestId) return;
+
+  isLoadingProducts.value = false;
+  if (!response?.success) return;
+
+  const mapped = (response.data?.content ?? []).map((item: any) => ({
+    name: item.namaProduk,
+    value: item.id,
+  }));
+
+  productOptions.value =
+    page === 1
+      ? mapped
+      : [
+          ...productOptions.value,
+          ...mapped.filter(
+            (item: any) =>
+              !productOptions.value.some((opt) => opt.value === item.value)
+          ),
+        ];
+
+  productPage.value = page;
+  productLast.value = response.data?.last ?? true;
+};
+
+const onSearchProduct = (keyword: string) => {
+  productKeyword.value = keyword;
+  fetchProducts(1);
+};
+
+const onLoadMoreProduct = () => {
+  if (isLoadingProducts.value || productLast.value) return;
+
+  fetchProducts(productPage.value + 1);
+};
 
 const fetchPayments = async (productId: string) => {
   productPayments.value = [];
@@ -145,14 +228,6 @@ const onSelectKecamatan = (item: any) => {
   selectedRegionNames.kecamatan = item.name;
 };
 
-const productOptions = computed(() => {
-  return (
-    products.value?.map((item: any) => ({
-      name: item.namaProduk,
-      value: item.id,
-    })) || []
-  );
-});
 
 const paymentOptions = computed(() => {
   return productPayments.value.map((payment: string) => ({
@@ -193,7 +268,10 @@ const handleSimpan = () => {
     !formData.variantId ||
     !formData.metodePembayaran
   ) {
-    alert('Mohon lengkapi Nama, Produk, Variasi, dan Metode Pembayaran.');
+    alertStore.setAlert(
+      'Mohon lengkapi Nama, Produk, Variasi, dan Metode Pembayaran.',
+      'danger'
+    );
     return;
   }
   showConfirmModal.value = true;
@@ -223,14 +301,17 @@ const onConfirmSave = async () => {
     const res = await orderStore.createOrder(payload);
 
     if (res.success) {
-      alert('Pesanan berhasil dibuat!');
+      alertStore.setAlert('Pesanan berhasil dibuat', 'success');
       router.push({ name: 'chat' });
     } else {
-      alert('Gagal membuat pesanan: ' + (res.message || 'Unknown error'));
+      alertStore.setAlert(
+        res.message || 'Gagal membuat pesanan',
+        'danger'
+      );
     }
   } catch (error) {
     console.error('Error submit:', error);
-    alert('Terjadi kesalahan sistem.');
+    alertStore.setAlert('Terjadi kesalahan sistem', 'danger');
   } finally {
     isSubmitting.value = false;
   }
@@ -253,10 +334,14 @@ const onConfirmSave = async () => {
       :district-options="districtOptions"
       :status-order-list="statusOrderList"
       :is-loading-attributes="isLoadingAttributes"
+      :is-loading-products="isLoadingProducts"
+      :has-more-products="!productLast"
       :is-submitting="isSubmitting"
       :show-confirm-modal="showConfirmModal"
       :grand-total="grandTotal"
       @select-product="onSelectProduct"
+      @search-product="onSearchProduct"
+      @load-more-product="onLoadMoreProduct"
       @select-attribute="onSelectAttribute"
       @select-provinsi="onSelectProvinsi"
       @select-kota="onSelectKota"

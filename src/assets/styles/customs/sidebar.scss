@@ -213,6 +213,25 @@
           color: map.get(color.$colors, 'black', base);
           font-weight: normal;
           transition: all 0.3s ease-in-out;
+          // Jangkar untuk .menu-count saat sidebar diciutkan.
+          position: relative;
+
+          // Penghitung order baru. Bukan komponen Badge: Badge memetakan
+          // warna dari nama status dan tidak punya entri untuk notifikasi,
+          // sehingga jatuh ke abu-abu — warna yang salah untuk penanda ini.
+          .menu-count {
+            margin-left: auto;
+            flex-shrink: 0;
+            min-width: 20px;
+            padding-inline: 6px;
+            border-radius: 10px;
+            background-color: map.get(color.$colors, danger, base);
+            color: map.get(color.$colors, 'white', base);
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 18px;
+            text-align: center;
+          }
 
           .icon {
             margin-right: 10px;
@@ -286,6 +305,15 @@
             }
             .label {
               display: none;
+            }
+            // Labelnya hilang, jadi penghitung dilepas dari aliran dan
+            // ditempelkan ke sudut ikon — tetap terlihat tanpa menggeser
+            // posisi ikon yang sudah di tengah.
+            .menu-count {
+              position: absolute;
+              top: 2px;
+              right: 6px;
+              margin-left: 0;
             }
           }
         }

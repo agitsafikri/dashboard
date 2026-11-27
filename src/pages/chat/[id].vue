@@ -17,31 +17,72 @@ const orderStore = useOrderStore();
 const order = ref<any>(null);
 const orderLogs = ref<any[]>([]);
 const isLoading = ref(false);
+const errorMessage = ref('');
 
-onMounted(async () => {
+// Backend ini kadang mengirim `data` sebagai string JSON — pola yang sama
+// sudah ditangani di useWebSocket. Tanpa diurai, string yang truthy lolos
+// sebagai order dan kartunya render dengan seluruh field kosong.
+const parsePayload = (payload: any) => {
+  if (typeof payload !== 'string') return payload;
+
+  try {
+    return JSON.parse(payload);
+  } catch {
+    return null;
+  }
+};
+
+// Penjaga lama hanya memeriksa truthy, sehingga {} atau string pun diterima.
+const isOrderPayload = (payload: any) =>
+  !!payload && typeof payload === 'object' && !Array.isArray(payload);
+
+const loadDetail = async () => {
   const orderId = route.params.id;
-  if (!orderId) return;
+
+  if (!orderId) {
+    errorMessage.value = 'ID pesanan tidak ada di URL.';
+    return;
+  }
 
   isLoading.value = true;
+  errorMessage.value = '';
+
   try {
     const [resOrder, resLogs] = await Promise.all([
       orderStore.fetchOrderDetail(String(orderId)),
       orderStore.fetchOrderLogs(String(orderId)),
     ]);
 
-    if (resOrder.success) {
-      order.value = resOrder.data;
+    const detail = parsePayload(resOrder?.data);
+
+    if (resOrder?.success && isOrderPayload(detail)) {
+      order.value = detail;
+    } else {
+      order.value = null;
+      errorMessage.value =
+        resOrder?.message || 'Detail pesanan tidak terbaca.';
+      // Bentuk balasan mentah dicatat supaya kejadian intermiten berikutnya
+      // bisa dilacak tanpa harus direproduksi lebih dulu.
+      console.warn('[detail-pesanan] balasan tidak sesuai', {
+        orderId: String(orderId),
+        success: resOrder?.success,
+        tipeData: typeof resOrder?.data,
+        data: resOrder?.data,
+      });
     }
 
-    if (resLogs.success && Array.isArray(resLogs.data)) {
-      orderLogs.value = resLogs.data;
-    }
+    const logs = parsePayload(resLogs?.data);
+    orderLogs.value = resLogs?.success && Array.isArray(logs) ? logs : [];
   } catch (error) {
+    order.value = null;
+    errorMessage.value = 'Gagal memuat detail pesanan.';
     console.error('Gagal load detail pesanan:', error);
   } finally {
     isLoading.value = false;
   }
-});
+};
+
+onMounted(loadDetail);
 
 const fullAddress = computed(() => {
   if (!order.value) return '-';
@@ -73,6 +114,19 @@ const totalPrice = computed(() => {
 
   return price + ongkir - diskon;
 });
+
+// Badge di sini dulunya di-hardcode "paid", sehingga pesanan UNPAID,
+// CANCELLED, maupun DELETE semuanya tampil lunas.
+const statusVariant = computed(() =>
+  order.value?.status ? String(order.value.status).toLowerCase() : ''
+);
+
+// moment(undefined) mengembalikan waktu sekarang, jadi order tanpa tanggal
+// dulunya tampil sebagai tanggal hari ini — salah, dan menyesatkan saat
+// menelusuri data yang tidak lengkap.
+const orderDate = computed(() =>
+  order.value?.tanggalOrder ? formatDate(order.value.tanggalOrder) : '-'
+);
 
 const formatRp = (val: number) => {
   return 'Rp ' + val.toLocaleString('id-ID');
@@ -112,14 +166,14 @@ const formatRp = (val: number) => {
           <p class="fw-bold">
             PIC <span class="fw-normal">{{ order.handlyBy || '' }}</span>
           </p>
-          <Badge variant="paid" />
+          <Badge v-if="statusVariant" :variant="statusVariant" />
           <p class="fw-bold">
             Metode Pembayaran :
             <span class="fw-normal">{{ paymentLabel }}</span>
           </p>
           <p class="fw-bold">
             Tanggal Order :
-            <span class="fw-normal">{{ formatDate(order.tanggalOrder) }}</span>
+            <span class="fw-normal">{{ orderDate }}</span>
           </p>
         </div>
       </div>
@@ -148,7 +202,7 @@ const formatRp = (val: number) => {
           class="d-flex justify-content-space-between"
           v-if="order.diskon > 0">
           <p>Diskon</p>
-          <p class="text-danger">- {{ formatRp(order.diskon) }}</p>
+          <p class="danger">- {{ formatRp(order.diskon) }}</p>
         </div>
       </div>
       <div
@@ -169,7 +223,7 @@ const formatRp = (val: number) => {
           class="card h-max-500 m-10-top overflow-auto d-flex flex-direction-column gap-10">
           <div
             v-if="orderLogs.length === 0"
-            class="text-center neutral-500 fz-px-12">
+            class="text-align-center neutral-500 fz-px-12">
             Belum ada histori log.
           </div>
           <div
@@ -178,9 +232,29 @@ const formatRp = (val: number) => {
             :key="index"
             class="fz-px-14 d-flex gap-5">
             <span>{{ formatDate(log.time) }} - </span>
-            <span class="fw-bold text-dark">{{ log.log }}</span>
+            <span class="fw-bold">{{ log.log }}</span>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Tanpa cabang ini kegagalan berakhir sebagai layar kosong tanpa
+         pesan, dan satu-satunya jalan keluar bagi user adalah reload. -->
+    <div v-else class="card d-flex flex-direction-column gap-20 p-20">
+      <div class="d-flex align-items-center gap-20">
+        <arrowLeft class="cursor-pointer" @click="router.back()" />
+        <p class="fz-px-20 primary fw-bold">Detail Pesanan</p>
+      </div>
+      <p>
+        {{ errorMessage || 'Detail pesanan tidak dapat ditampilkan.' }}
+      </p>
+      <div class="d-flex gap-10">
+        <ButtonCustom type="outline" @click="router.back()">
+          Kembali
+        </ButtonCustom>
+        <ButtonCustom color="primary" @click="loadDetail">
+          Coba Lagi
+        </ButtonCustom>
       </div>
     </div>
   </DashboardContent>

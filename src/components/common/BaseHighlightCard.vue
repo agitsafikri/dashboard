@@ -19,7 +19,7 @@ const props = withDefaults(defineProps<propsInterface>(), {
 
 <template>
   <div
-    class="card p-16-y p-24-x white-bg border-radius-8 border-1-solid-neutral-20 h-p-100 d-flex flex-direction-column justify-content-center">
+    class="card p-16-y p-24-x white-bg border-radius-8 border-1-solid-neutral h-p-100 d-flex flex-direction-column justify-content-center">
     <p class="m-8-bottom neutral-80 fz-px-14">{{ props.title }}</p>
     <div class="d-flex align-items-center justify-content-between">
       <h2 :class="`${props.valueColor} fw-bold`">{{ props.value }}</h2>

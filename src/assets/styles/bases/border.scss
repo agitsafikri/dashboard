@@ -60,6 +60,30 @@
   @include border(1, solid, 'secondary', 600, 6);
 }
 
+// Pasangan 2px dari daftar di atas. Angka terakhir pada nama adalah
+// border-radius-nya, bukan tingkat warna — warnanya selalu varian 600.
+.border-2-solid-primary {
+  @include border(2, solid, 'primary', 600);
+}
+.border-2-solid-primary-6 {
+  @include border(2, solid, 'primary', 600, 6);
+}
+.border-2-solid-neutral {
+  @include border(2, solid, 'neutral', 600);
+}
+.border-2-solid-neutral-4 {
+  @include border(2, solid, 'neutral', 600, 4);
+}
+.border-2-solid-neutral-6 {
+  @include border(2, solid, 'neutral', 600, 6);
+}
+.border-2-solid-secondary-6 {
+  @include border(2, solid, 'secondary', 600, 6);
+}
+.border-2-solid-danger {
+  @include border(2, solid, 'danger', 600);
+}
+
 // border-block
 .border-block-2-solid-primary {
   @include borderBlock(2, solid, 'primary', 600);
@@ -77,6 +101,12 @@
 .border-top-1-solid-primary {
   @include borderTop(1, solid, 'primary', 600);
 }
+.border-top-2-solid-neutral {
+  @include borderTop(2, solid, 'neutral', 600);
+}
+.border-top-2-solid-primary {
+  @include borderTop(2, solid, 'primary', 600);
+}
 
 // border-bottom
 .border-bottom-2-solid-primary {
@@ -84,6 +114,9 @@
 }
 .border-bottom-1-solid-neutral {
   @include borderBottom(1, solid, 'neutral', 600);
+}
+.border-bottom-2-solid-neutral {
+  @include borderBottom(2, solid, 'neutral', 600);
 }
 .border-bottom-2-solid-danger {
   @include borderBottom(2, solid, 'danger', 600);
@@ -111,6 +144,15 @@
 }
 .border-radius-2 {
   @include borderRadiusCustom(2px, 2px, 2px, 2px);
+}
+.border-radius-4 {
+  @include borderRadiusCustom(4px, 4px, 4px, 4px);
+}
+.border-radius-6 {
+  @include borderRadiusCustom(6px, 6px, 6px, 6px);
+}
+.border-radius-8 {
+  @include borderRadiusCustom(8px, 8px, 8px, 8px);
 }
 .border-radius-10-20 {
   @include borderRadiusCustom(10px, 20px, 10px, 20px);

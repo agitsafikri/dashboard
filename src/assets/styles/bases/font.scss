@@ -38,6 +38,9 @@ $fonts: (
 }
 
 // font-size
+.fz-px-10 {
+  @include fontSize(10, px);
+}
 .fz-px-12 {
   @include fontSize(12, px);
 }
@@ -46,6 +49,9 @@ $fonts: (
 }
 .fz-px-16 {
   @include fontSize(16, px);
+}
+.fz-px-18 {
+  @include fontSize(18, px);
 }
 .fz-px-20 {
   @include fontSize(20, px);

@@ -14,3 +14,10 @@
 .box-shadow-1 {
   @include boxShadow(1px, 1px, 1px, 1px);
 }
+
+// Elevasi untuk panel mengambang (dropdown, popup). Di luar keluarga
+// box-shadow-N karena mixin-nya hanya menerima warna penuh, sedangkan
+// bayangan panel butuh hitam transparan agar tidak terlihat pekat.
+.shadow-custom {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}

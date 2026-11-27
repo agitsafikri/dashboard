@@ -139,11 +139,30 @@ watch(
   { immediate: true }
 );
 
-onMounted(() => {
-  selectedDate.value = prop.modelValue
-    ? moment(prop.modelValue).toDate()
-    : null;
-});
+/**
+ * modelValue bisa berubah dari luar — pintasan periode, reset filter, atau
+ * form yang mengisi tanggal otomatis. Tanpa sinkronisasi ini teks input
+ * memang ikut berubah (ia dirender langsung dari modelValue), tapi kalender
+ * di dalam popover masih menyorot tanggal lama.
+ */
+watch(
+  () => prop.modelValue,
+  (value) => {
+    const next = invalidDateHandler(value) ? null : moment(value).toDate();
+    // Date baru selalu referensi baru, jadi perbandingannya lewat waktu;
+    // tanpa ini watcher selectedDate ikut menyala dan memancarkan ulang
+    // nilai yang sama.
+    const nextTime = next ? next.getTime() : null;
+    const currentTime = selectedDate.value
+      ? selectedDate.value.getTime()
+      : null;
+
+    if (nextTime === currentTime) return;
+
+    selectedDate.value = next;
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
