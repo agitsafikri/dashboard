@@ -1,0 +1,79 @@
+// Kontrak: everpro-provider.md §6.3–6.6 (branch analis/everpro-spec)
+export type WorkspaceProvider = 'GOWA' | 'EVERPRO';
+
+export type BindingPurpose =
+  | 'FOLLOWUP-COD'
+  | 'FOLLOWUP-TRANSFER'
+  | 'CONFIRMATION-COD'
+  | 'CONFIRMATION-TRANSFER';
+
+export interface ParamMapping {
+  header: string[];
+  body: string[];
+  buttons: { index: string; params: string[] }[];
+}
+
+export interface TemplateBinding {
+  purpose: BindingPurpose;
+  everproTemplateId: string | null;
+  templateName: string | null;
+  templateStatus: string | null;
+  valid: boolean;
+  paramMapping: Partial<ParamMapping> | null;
+}
+
+export interface EverproBlock {
+  accountId: string;
+  deviceId: string;
+  phoneNumber: string;
+  status: string | null;
+  statusReason: string | null;
+}
+
+export interface WorkspaceWhatsappSetting {
+  provider: WorkspaceProvider | string;
+  followup?: any;
+  wabaId: string | null;
+  everpro: EverproBlock | null;
+  templateBindings: TemplateBinding[];
+  canSwitchToEverpro: boolean;
+  switchBlockers: string[];
+  autoReplyDisabledConfirmed: boolean;
+}
+
+export interface WorkspaceTemplate {
+  id: string;
+  name: string;
+  category: string;
+  language: string;
+  templateKey?: string;
+  headerParamCount: number;
+  bodyParamCount: number;
+  buttonParams?: {
+    index: number | string;
+    type?: string;
+    paramCount: number;
+  }[];
+  bodyText?: string | null;
+}
+
+export interface TemplateVariable {
+  key: string;
+  label: string;
+  placeholder: string;
+}
+
+export interface AvailableDevice {
+  id: string;
+  accountId: string;
+  accountLabel: string | null;
+  deviceKey: string;
+  phoneNumber: string;
+  deviceName: string | null;
+  status: string | null;
+}
+
+export interface SelectOption {
+  name: string;
+  value: string;
+}

@@ -2,6 +2,11 @@
 import squareEditOutline from 'icons/SquareEditOutline.vue';
 
 const route = useRoute();
+const tabs = [
+  { title: 'Umum', value: 'umum' },
+  { title: 'WhatsApp', value: 'whatsapp' },
+];
+const activeTab = ref('umum');
 
 const headerStore = useHeaderStore();
 const workspaceStore = useWorkspaceStore();
@@ -153,11 +158,21 @@ onMounted(() => {
       </ButtonCustom>
     </div>
   </div>
+  <TabsWrapper
+    class="m-16-top"
+    :tabs="tabs"
+    :pre-selected-title="tabs[0].title"
+    @tab-change="activeTab = $event" />
+  <template v-if="activeTab === 'umum'">
   <ListWorkspaceDomain />
   <ListWorkspaceUser />
   <ListWorkspaceGudang />
   <ListWorkspaceTemplateChat />
-  <FollowupSettingCard />
+  </template>
+  <WorkspaceWhatsappTab
+    v-else-if="activeTab === 'whatsapp' && route.params.id"
+    :workspace-id="route.params.id as string"
+    :workspace-name="workspaceStore.item.namaWorkspace" />
 </template>
 
 <style lang="scss">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useSidebarStore } from '~/stores/sidebarStore';
 import { useOrderNotification } from '~/modules/pesanan/utils/useOrderNotification';
+import { useWorkspaceEvents } from '~/modules/pengaturan/workspace-management/whatsapp/utils/useWorkspaceEvents';
 
 const sidebarStore = useSidebarStore();
 
@@ -12,11 +13,16 @@ const sidebarStore = useSidebarStore();
  */
 const orderNotification = useOrderNotification();
 onMounted(orderNotification.start);
+
+// Event provider/status WhatsApp workspace (banner global)
+const workspaceEvents = useWorkspaceEvents();
+onMounted(workspaceEvents.start);
 </script>
 
 <template>
   <Sidebar />
   <main class="dashboard-layout" :class="{ full: !sidebarStore.isSidebarOpen }">
+    <WorkspaceAlertBanner />
     <RouterView />
   </main>
 </template>

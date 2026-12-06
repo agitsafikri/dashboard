@@ -48,6 +48,14 @@ export const useAuthStore = defineStore('authStore', {
         return errorHelper(err);
       }
     },
+    /** Update provider WA realtime (WS WHATSAPP_PROVIDER_CHANGED / switch manual). */
+    setWorkspaceProvider(workspaceId: string | number, provider: string) {
+      const apply = (w: any) => {
+        if (w && String(w.id) === String(workspaceId)) w.whatsappProvider = provider;
+      };
+      apply(this.user.activeWorkspace);
+      (this.user.workspaces ?? []).forEach(apply);
+    },
     setActiveWorkspace(workspace: any) {
       this.user.activeWorkspace = workspace;
     },
