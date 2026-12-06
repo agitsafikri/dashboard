@@ -915,6 +915,7 @@ const formatChatDate = (dateString: string) => {
                 <p class="fw-bold fz-px-18 primary m-0">{{ chat?.name }}</p>
 
                 <Badge :variant="chat.status" />
+                <ProviderBadge :provider="chat.provider" />
 
                 <LabelChips
                   v-if="chat?.labels && chat.labels.length > 0"
@@ -1159,6 +1160,23 @@ const formatChatDate = (dateString: string) => {
                   </span>
                   <span class="fz-px-12">
                     {{ msg.senderName }}
+                  </span>
+                  <MessageStatusTicks
+                    v-if="
+                      !msg.isCustomer &&
+                      (msg.channelProvider === 'EVERPRO' ||
+                        chat?.provider === 'EVERPRO')
+                    "
+                    :status="msg.status"
+                    :error-code="msg.errorCode"
+                    :error-message="msg.errorMessage" />
+                  <span
+                    v-if="msg.isCustomer && msg.fromInactiveChannel"
+                    class="fz-px-10 neutral-500"
+                    title="Pesan masuk ke nomor lama">
+                    via nomor lama<template v-if="msg.channelProvider">
+                      ({{ msg.channelProvider }})</template
+                    >
                   </span>
                 </div>
               </div>

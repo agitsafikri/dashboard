@@ -388,7 +388,16 @@ onMounted(async () => {
           </div>
 
           <div class="d-flex align-items-center justify-content-space-between">
-            <p class="line-clamp-1 neutral-900">{{ chat.message }}</p>
+            <p class="line-clamp-1 neutral-900">
+              <span
+                v-if="(chat as any)._raw?.lastMessageFromInactiveChannel"
+                title="Pesan masuk ke nomor lama"
+                aria-label="Pesan masuk ke nomor lama"
+                class="warning"
+                >⚠
+              </span>
+              {{ chat.message }}
+            </p>
 
             <Badge
               v-if="activeTab === 'unassigned'"

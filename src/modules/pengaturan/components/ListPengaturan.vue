@@ -6,7 +6,13 @@ import whatsapp from 'icons/Whatsapp.vue';
 import shieldOffOutline from 'icons/ShieldOffOutline.vue';
 import mapMarkerOffOutline from 'icons/MapMarkerOffOutline.vue';
 
-const settingsMenu = [
+const everproStore = useEverproStore();
+onMounted(() => {
+  // 404 dari API = flag backend mati → menu disembunyikan
+  everproStore.probe();
+});
+
+const allMenu = [
   {
     title: 'User Management',
     route: { name: 'pengaturan-user' },
@@ -32,6 +38,13 @@ const settingsMenu = [
     caption: 'Tambah, hapus, atau ubah Whatsapp Business',
   },
   {
+    title: 'Whatsapp Everpro',
+    route: { name: 'pengaturan-whatsapp-everpro' },
+    icon: 'whatsapp',
+    caption: 'Kelola akun, device, dan template Everpro',
+    requiresEverpro: true,
+  },
+  {
     title: 'Block IP',
     route: { name: 'pengaturan-block-ip' },
     icon: 'shield-off-outline',
@@ -44,6 +57,9 @@ const settingsMenu = [
     caption: 'Kelola daftar provinsi yang dinonaktifkan',
   },
 ];
+const settingsMenu = computed(() =>
+  allMenu.filter((m: any) => !m.requiresEverpro || everproStore.enabled !== false)
+);
 </script>
 
 <template>

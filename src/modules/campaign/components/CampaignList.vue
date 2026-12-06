@@ -8,6 +8,11 @@ const router = useRouter()
 const authStore = useAuthStore()
 const campaignStore = useCampaignStore()
 const responsiveStore = useResponsiveStore()
+// Blast belum didukung untuk provider EVERPRO (spec §6.9)
+const blastDisabled = computed(
+  () => authStore.user.activeWorkspace?.whatsappProvider === 'EVERPRO'
+)
+const blastDisabledHint = 'Blast belum tersedia untuk provider ini'
 
 const columns = [
   { label: 'Nama Campaign', fieldName: 'name', isSortable: false, class: 'text-align-center' },
@@ -99,7 +104,8 @@ onMounted(() => {
         <div class="left-action">
           <ButtonCustom
             color="primary"
-            :disabled="loading !== null"
+            :disabled="loading !== null || blastDisabled"
+            :title="blastDisabled ? blastDisabledHint : undefined"
             @click="modal = 'wizard'">
             <plus />
             <span v-if="!responsiveStore.isMobile">Buat Campaign</span>
