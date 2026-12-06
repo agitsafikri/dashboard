@@ -3,6 +3,7 @@ import accountCogOutline from 'icons/AccountCogOutline.vue';
 import officeBuildingCogOutline from 'icons/OfficeBuildingCogOutline.vue';
 import cloudCogOutline from 'icons/CloudCogOutline.vue';
 import whatsapp from 'icons/Whatsapp.vue';
+import timerOutline from 'icons/TimerOutline.vue';
 import shieldOffOutline from 'icons/ShieldOffOutline.vue';
 import mapMarkerOffOutline from 'icons/MapMarkerOffOutline.vue';
 
@@ -32,6 +33,12 @@ const settingsMenu = [
     caption: 'Tambah, hapus, atau ubah Whatsapp Business',
   },
   {
+    title: 'Delay Follow-up',
+    route: { name: 'pengaturan-followup-delay' },
+    icon: 'timer-outline',
+    caption: 'Atur delay default follow-up order WhatsApp',
+  },
+  {
     title: 'Block IP',
     route: { name: 'pengaturan-block-ip' },
     icon: 'shield-off-outline',
@@ -59,6 +66,7 @@ const settingsMenu = [
             v-if="setting.icon === 'office-building-cog-outline'" />
           <cloudCogOutline v-if="setting.icon === 'cloud-cog-outline'" />
           <whatsapp v-if="setting.icon === 'whatsapp'" />
+          <timerOutline v-if="setting.icon === 'timer-outline'" />
           <shieldOffOutline v-if="setting.icon === 'shield-off-outline'" />
           <mapMarkerOffOutline v-if="setting.icon === 'map-marker-off-outline'" />
         </div>

@@ -157,6 +157,7 @@ onMounted(() => {
   <ListWorkspaceUser />
   <ListWorkspaceGudang />
   <ListWorkspaceTemplateChat />
+  <FollowupSettingCard />
 </template>
 
 <style lang="scss">

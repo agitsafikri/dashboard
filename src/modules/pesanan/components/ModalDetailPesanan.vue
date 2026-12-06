@@ -181,6 +181,11 @@ onMounted(() => {
             </p>
           </div>
 
+          <FollowupStatus
+            :order-id="String(props.data.id)"
+            :followup="detail.followup"
+            @updated="fetchDetail" />
+
           <div class="d-flex justify-content-end">
             <ButtonCustom type="outline" color="neutral" @click="emit('close')">
               Tutup
