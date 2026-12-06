@@ -17,6 +17,13 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSUFFICIENT_CREDIT: 'Saldo Everpro tidak cukup.',
   TEMPLATE_PARAM_MISMATCH: 'Jumlah variabel template tidak sesuai.',
   TEMPLATE_NOT_APPROVED: 'Template belum disetujui.',
+  TEMPLATE_NOT_FOUND: 'Template tidak ditemukan.',
+  TEMPLATE_NOT_SUPPORTED: 'Template belum tersedia untuk provider ini.',
+  TEMPLATE_CATEGORY_NOT_ALLOWED:
+    'Kategori template ini tidak boleh dipakai (Authentication ditolak).',
+  SWITCH_BLOCKED: 'Belum bisa pindah provider. Lengkapi persyaratan.',
+  EVERPRO_AUTOREPLY_NOT_CONFIRMED:
+    'Konfirmasi dulu bahwa auto-reply Everpro sudah dimatikan.',
   BLAST_NOT_SUPPORTED_FOR_PROVIDER: 'Blast belum tersedia untuk provider ini.',
 };
 

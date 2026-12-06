@@ -275,8 +275,18 @@ let dragDepth = 0;
 // Komposer hanya ada di tab assigned dan percakapan yang belum ditutup.
 // Di luar itu berkas yang dijatuhkan tidak akan bisa dikirim, jadi lebih
 // baik tidak diterima sejak awal.
+// Everpro: sesi 24 jam berakhir → composer dikunci, hanya template.
+const showSendTemplate = ref(false);
+const windowLocked = computed(
+  () =>
+    props.chat?.provider === 'EVERPRO' &&
+    props.chat?.windowOpen === false &&
+    props.chat?.status !== 'closed'
+);
+
 const canAttach = computed(
   () =>
+    !windowLocked.value &&
     props.activeTab === 'assigned' &&
     props.chat?.status !== 'closed' &&
     !isSending.value
@@ -916,6 +926,11 @@ const formatChatDate = (dateString: string) => {
 
                 <Badge :variant="chat.status" />
                 <ProviderBadge :provider="chat.provider" />
+                <WindowIndicator
+                  v-if="chat.provider === 'EVERPRO'"
+                  :window-open="chat.windowOpen"
+                  :expires-at="chat.windowExpiresAt"
+                  @expired="chat.windowOpen = false" />
 
                 <LabelChips
                   v-if="chat?.labels && chat.labels.length > 0"
@@ -1363,7 +1378,18 @@ const formatChatDate = (dateString: string) => {
               }}
             </div>
 
-            <div class="d-flex align-items-center h-34 w-p-100">
+            <div
+              v-if="windowLocked"
+              class="d-flex align-items-center justify-content-space-between gap-10 p-8-x p-8-y window-locked"
+              data-test="composer-locked">
+              <span class="fz-px-12">
+                🔒 Sesi 24 jam berakhir. Hanya template yang bisa dikirim.
+              </span>
+              <ButtonCustom color="primary" @click="showSendTemplate = true">
+                <span>Kirim Template</span>
+              </ButtonCustom>
+            </div>
+            <div v-else class="d-flex align-items-center h-34 w-p-100">
               <input
                 type="file"
                 ref="fileInputRef"
@@ -1431,6 +1457,15 @@ const formatChatDate = (dateString: string) => {
       </div>
     </div>
   </div>
+
+  <ModalSendTemplate
+    v-if="showSendTemplate && chat"
+    :visible="showSendTemplate"
+    :conversation-id="String(chat.id)"
+    :workspace-id="String(authStore.user.activeWorkspace?.id ?? '')"
+    :contact-name="chat.name"
+    @close="showSendTemplate = false"
+    @sent="showSendTemplate = false" />
 
   <Modal
     :visible="showFilterModal"
@@ -1581,6 +1616,10 @@ const formatChatDate = (dateString: string) => {
 </template>
 
 <style scoped>
+.window-locked {
+  background: #fff4e5;
+  width: 100%;
+}
 .show-on-mobile-only {
   display: none;
 }

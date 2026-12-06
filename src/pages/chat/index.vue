@@ -390,6 +390,8 @@ const handleSelectChat = async (chat: ChatItem) => {
 
       if (detailRes.success && detailRes.data) {
         actualChat.provider = detailRes.data.provider ?? null;
+        actualChat.windowOpen = detailRes.data.windowOpen ?? null;
+        actualChat.windowExpiresAt = detailRes.data.windowExpiresAt ?? null;
         actualChat.name = detailRes.data.namaKontak || actualChat.name;
         actualChat.phone = detailRes.data.phoneNumber || actualChat.phone;
         actualChat.handledBy = detailRes.data.handledBy;
@@ -463,6 +465,12 @@ const handleSelectChat = async (chat: ChatItem) => {
               }
             : null,
         };
+
+        // Pesan masuk membuka kembali sesi 24 jam (Everpro)
+        if (incomingMsg.isCustomer && actualChat.provider === 'EVERPRO') {
+          actualChat.windowOpen = true;
+          actualChat.windowExpiresAt = new Date(Date.now() + 24 * 3600000).toISOString();
+        }
 
         if (actualChat.history) {
           const exists = actualChat.history.find(
@@ -591,6 +599,9 @@ const handleSendMessage = async (
       });
 
       if (!res.success) {
+        if ((res as any).code === 'WINDOW_CLOSED' && selectedChat.value) {
+          (selectedChat.value as any).windowOpen = false;
+        }
         alertStore.setAlert(res.message || 'Jaringan Bermasalah', 'danger');
       }
       return done({ ok: !!res.success });

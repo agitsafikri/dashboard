@@ -4,6 +4,10 @@ import { useAuthStore } from '~/modules/auth/stores/authStore';
 import { useAlertStore } from '~/stores/alertStore';
 import type { SendMessagePayload } from '~/modules/chat/types';
 import { UPLOAD_CONCURRENCY } from '~/modules/chat/utils/attachment';
+import {
+  everproErrorCode,
+  everproErrorMessage,
+} from '~/modules/pengaturan/whatsapp-everpro/errors';
 
 const prefix = 'conversation';
 
@@ -271,7 +275,33 @@ export const useChatStore = defineStore('chatStore', {
         return response.data;
       } catch (err: any) {
         // toast ditangani pemanggil agar tidak dobel dengan pesan halaman
+        const code = everproErrorCode(err);
+        if (code === 'WINDOW_CLOSED') {
+          return { success: false, message: everproErrorMessage(err), code };
+        }
         return errorHelper(err);
+      }
+    },
+
+    /** Kirim template Everpro dari inbox (spec §6.6). Error dipetakan dari data.code. */
+    async sendTemplate(payload: {
+      conversationId: string;
+      everproTemplateId: string;
+      parameters: {
+        header: string[];
+        body: string[];
+        buttons: { index: string; values: string[] }[];
+      };
+    }) {
+      try {
+        const response = await postData('api_url', `/chat/send-template`, payload);
+        return response.data;
+      } catch (err: any) {
+        return {
+          success: false,
+          message: everproErrorMessage(err),
+          code: everproErrorCode(err),
+        };
       }
     },
 
