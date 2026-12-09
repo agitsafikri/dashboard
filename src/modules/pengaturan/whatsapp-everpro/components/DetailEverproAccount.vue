@@ -3,6 +3,10 @@ import contentCopy from 'icons/ContentCopy.vue';
 import { formatDateTime } from '~/functions/moment';
 import type { EverproAccountPayload } from '~/modules/pengaturan/whatsapp-everpro/types';
 import { STATUS_REASON_LABEL } from '~/modules/pengaturan/whatsapp-everpro/errors';
+import {
+  resolveCallbackUrl,
+  isUnreachableHost
+} from '~/modules/pengaturan/whatsapp-everpro/format';
 
 const route = useRoute();
 const store = useEverproStore();
@@ -73,10 +77,20 @@ const loadAll = async () => {
   if (res.success) await loadTemplates();
 };
 
+const callbackUrlFull = computed(() =>
+  resolveCallbackUrl(
+    account.value?.callbackUrl ?? '',
+    import.meta.env.VITE_BASE_URL ?? ''
+  )
+);
+const callbackUnreachable = computed(() =>
+  isUnreachableHost(callbackUrlFull.value)
+);
+
 const copyCallback = async () => {
-  if (!account.value?.callbackUrl) return;
+  if (!callbackUrlFull.value) return;
   try {
-    await navigator.clipboard.writeText(account.value.callbackUrl);
+    await navigator.clipboard.writeText(callbackUrlFull.value);
     alertStore.setAlert('Callback URL disalin', 'success');
   } catch {
     alertStore.setAlert('Gagal menyalin, salin manual dari kolom', 'danger');
@@ -204,13 +218,21 @@ onBeforeUnmount(() => {
           type="text"
           readonly
           aria-label="Callback URL"
-          :value="account.callbackUrl"
+          :value="callbackUrlFull"
           @focus="($event.target as HTMLInputElement).select()" />
         <ButtonCustom color="primary" @click="copyCallback">
           <contentCopy />
           <span>Salin</span>
         </ButtonCustom>
       </div>
+      <p
+        v-if="callbackUnreachable"
+        class="fz-px-12 m-8-top m-0"
+        role="note"
+        data-test="callback-warning">
+        URL ini tidak bisa dijangkau Everpro (localhost/jaringan privat). Pakai
+        domain publik atau tunnel (mis. cloudflared/ngrok) untuk uji webhook.
+      </p>
       <ol class="fz-px-12 m-10-top m-0" style="padding-left: 18px">
         <li>
           Buka Everpro Dashboard → API / App Integration → isi
