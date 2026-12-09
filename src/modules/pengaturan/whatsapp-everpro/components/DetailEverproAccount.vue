@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import contentCopy from 'icons/ContentCopy.vue';
 import { formatDateTime } from '~/functions/moment';
+import type { EverproAccountPayload } from '~/modules/pengaturan/whatsapp-everpro/types';
 import { STATUS_REASON_LABEL } from '~/modules/pengaturan/whatsapp-everpro/errors';
 
 const route = useRoute();
@@ -14,6 +15,35 @@ const templateFilter = reactive({ status: '', category: '', search: '' });
 const templatePage = ref(1);
 
 const account = computed(() => store.detail);
+
+const webhookForm = reactive({ callbackKey: '', encryptionKey: '' });
+const webhookIncomplete = computed(
+  () => !account.value?.hasCallbackKey || !account.value?.hasEncryptionKey
+);
+/** Hanya field terisi yang dikirim; kosong = tidak diubah (spec R2). */
+const buildWebhookPayload = () => {
+  const payload: EverproAccountPayload = { label: account.value!.label };
+  const cb = webhookForm.callbackKey.trim();
+  const ek = webhookForm.encryptionKey.trim();
+  if (cb) payload.callbackKey = cb;
+  if (ek) payload.encryptionKey = ek;
+  return payload;
+};
+const saveWebhook = async () => {
+  if (!webhookForm.callbackKey.trim() && !webhookForm.encryptionKey.trim()) {
+    alertStore.setAlert('Isi Callback Key atau Encryption Key', 'danger');
+    return;
+  }
+  loading.value = 'webhook';
+  const res = await store.onUpdate(id, buildWebhookPayload());
+  webhookForm.callbackKey = '';
+  webhookForm.encryptionKey = '';
+  if (res.success) {
+    await store.onDetail(id);
+    alertStore.setAlert('Pengaturan webhook disimpan', 'success');
+  }
+  loading.value = null;
+};
 
 const statusOptions = [
   { name: 'Semua Status', value: '' },
@@ -128,9 +158,7 @@ onBeforeUnmount(() => {
         <div>
           <div class="fw-bold primary fz-px-18">{{ account.label }}</div>
           <div class="fz-px-12 neutral-500">
-            Client Key: {{ account.clientKeyLast4 ? `••••${account.clientKeyLast4}` : '-' }}
-            · Callback Key: {{ account.hasCallbackKey ? 'terisi' : 'belum' }}
-            · Encryption Key: {{ account.hasEncryptionKey ? 'terisi' : 'belum' }}
+            API Key: {{ account.clientKeyLast4 ? `••••${account.clientKeyLast4}` : '-' }}
           </div>
         </div>
         <div class="d-flex align-items-center gap-10">
@@ -202,6 +230,66 @@ onBeforeUnmount(() => {
           "Webhook terakhir diterima" akan terisi bila callback sampai.
         </li>
       </ol>
+    </div>
+
+    <!-- Pengaturan Webhook -->
+    <div class="card p-18" data-test="webhook-settings">
+      <div class="fw-bold m-8-bottom">Pengaturan Webhook</div>
+      <ol class="fz-px-12 m-0 m-10-bottom" style="padding-left: 18px">
+        <li>Salin Callback URL di atas.</li>
+        <li>
+          Di Everpro Dashboard → API / App Integration, isi
+          <strong>Webhook URL</strong> dengan URL tersebut lalu simpan.
+        </li>
+        <li>
+          Everpro akan menampilkan <strong>Callback Key</strong> dan
+          <strong>Encryption Key</strong>.
+        </li>
+        <li>Salin keduanya ke kolom di bawah, lalu klik Simpan.</li>
+      </ol>
+      <div class="d-flex gap-16 flex-wrap">
+        <div style="min-width: 240px; flex: 1">
+          <InputCustom
+            label="Callback Key"
+            type="password"
+            field-id="everpro-callback-key"
+            field-name="everpro-callback-key"
+            v-model="webhookForm.callbackKey"
+            message="Kosongkan jika tidak ingin mengubah" />
+          <ChipCustom
+            :text="account.hasCallbackKey ? 'Terisi' : 'Belum diisi'"
+            :type="account.hasCallbackKey ? 'success' : 'warning'" />
+        </div>
+        <div style="min-width: 240px; flex: 1">
+          <InputCustom
+            label="Encryption Key"
+            type="password"
+            field-id="everpro-encryption-key"
+            field-name="everpro-encryption-key"
+            v-model="webhookForm.encryptionKey"
+            message="Kosongkan jika tidak ingin mengubah" />
+          <ChipCustom
+            :text="account.hasEncryptionKey ? 'Terisi' : 'Belum diisi'"
+            :type="account.hasEncryptionKey ? 'success' : 'warning'" />
+        </div>
+      </div>
+      <p
+        v-if="webhookIncomplete"
+        role="alert"
+        class="fz-px-12 danger m-10-top m-0"
+        data-test="webhook-warning">
+        Webhook belum aktif: pesan masuk akan ditolak sampai Callback Key dan
+        Encryption Key diisi.
+      </p>
+      <div class="d-flex justify-content-right m-10-top">
+        <ButtonCustom
+          color="primary"
+          :loading="loading === 'webhook'"
+          :disabled="loading !== null"
+          @click="saveWebhook">
+          <span>Simpan</span>
+        </ButtonCustom>
+      </div>
     </div>
 
     <!-- Device -->

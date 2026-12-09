@@ -63,6 +63,14 @@ const items = computed(() =>
             <li v-for="b in items" :key="b.code">
               {{ b.text }}
               <a
+                v-if="b.href"
+                :href="b.href"
+                class="primary m-4-left"
+                data-test="blocker-link">
+                Buka pengaturan
+              </a>
+              <a
+                v-else
                 href="#"
                 class="primary m-4-left"
                 @click.prevent="emits('goto', b.section)">

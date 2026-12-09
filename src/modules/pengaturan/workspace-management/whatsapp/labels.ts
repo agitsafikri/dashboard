@@ -42,13 +42,16 @@ const SAMPLE: Record<string, string> = {
 export const sampleValue = (key: string, label?: string) =>
   SAMPLE[key] ?? `[${label || key}]`;
 
+export const WEBHOOK_BLOCKER_TEXT =
+  'Isi Callback Key dan Encryption Key akun Everpro (Pengaturan -> Whatsapp Everpro -> detail akun)';
+
 /**
  * switchBlockers dari backend → kalimat Indonesia.
  * `section` = bagian halaman yang bisa memperbaikinya (untuk tautan).
  */
 export const describeBlocker = (
   code: string
-): { text: string; section: 'channel' | 'binding' } => {
+): { text: string; section: 'channel' | 'binding'; href?: string } => {
   if (code.startsWith('FOLLOWUP_TEMPLATE_NOT_SET:')) {
     const purpose = code.split(':')[1];
     return {
@@ -72,6 +75,12 @@ export const describeBlocker = (
       return {
         text: 'Konfirmasi bahwa auto-reply/AI agent Everpro sudah dimatikan belum dicentang',
         section: 'channel',
+      };
+    case 'EVERPRO_WEBHOOK_NOT_CONFIGURED':
+      return {
+        text: WEBHOOK_BLOCKER_TEXT,
+        section: 'channel',
+        href: '/pengaturan/whatsapp-everpro',
       };
     default:
       return { text: code, section: 'channel' };

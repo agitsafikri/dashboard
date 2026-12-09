@@ -20,8 +20,6 @@ const form = reactive({
   label: props.account?.label ?? '',
   clientKey: '',
   clientSecret: '',
-  callbackKey: '',
-  encryptionKey: '',
 });
 const errors = reactive<Record<string, string>>({});
 
@@ -33,13 +31,9 @@ const validate = () => {
   Object.keys(errors).forEach((k) => delete errors[k]);
   if (!form.label.trim()) errors.label = 'Label wajib diisi';
   if (!isEdit.value) {
-    if (!form.clientKey.trim()) errors.clientKey = 'Client Key wajib diisi';
+    if (!form.clientKey.trim()) errors.clientKey = 'API Key wajib diisi';
     if (!form.clientSecret.trim())
-      errors.clientSecret = 'Client Secret wajib diisi';
-    if (!form.callbackKey.trim())
-      errors.callbackKey = 'Callback Key wajib diisi';
-    if (!form.encryptionKey.trim())
-      errors.encryptionKey = 'Encryption Key wajib diisi';
+      errors.clientSecret = 'API Secret Key wajib diisi';
   }
   return Object.keys(errors).length === 0;
 };
@@ -47,8 +41,6 @@ const validate = () => {
 const clearSecrets = () => {
   form.clientKey = '';
   form.clientSecret = '';
-  form.callbackKey = '';
-  form.encryptionKey = '';
 };
 
 const submit = async () => {
@@ -58,7 +50,7 @@ const submit = async () => {
     label: form.label.trim(),
   };
   // kosong = tidak diubah (spec §5.3): field tidak dikirim sama sekali
-  (['clientKey', 'clientSecret', 'callbackKey', 'encryptionKey'] as const).forEach(
+  (['clientKey', 'clientSecret'] as const).forEach(
     (k) => {
       if (form[k].trim()) payload[k] = form[k].trim();
     }
@@ -105,7 +97,7 @@ const close = () => {
           :message="errors.label || ''"
           placeholder="Contoh: Toko A" />
         <InputCustom
-          label="Client Key"
+          label="API Key"
           type="password"
           field-id="everpro-client-key"
           field-name="everpro-client-key"
@@ -119,7 +111,7 @@ const close = () => {
               : secretHint)
           " />
         <InputCustom
-          label="Client Secret"
+          label="API Secret Key"
           type="password"
           field-id="everpro-client-secret"
           field-name="everpro-client-secret"
@@ -127,31 +119,13 @@ const close = () => {
           v-model="form.clientSecret"
           :message-type="errors.clientSecret ? 'error' : 'info'"
           :message="errors.clientSecret || secretHint" />
-        <InputCustom
-          label="Callback Key"
-          type="password"
-          field-id="everpro-callback-key"
-          field-name="everpro-callback-key"
-          :required="!isEdit"
-          v-model="form.callbackKey"
-          :message-type="errors.callbackKey ? 'error' : 'info'"
-          :message="errors.callbackKey || secretHint" />
-        <InputCustom
-          label="Encryption Key"
-          type="password"
-          field-id="everpro-encryption-key"
-          field-name="everpro-encryption-key"
-          :required="!isEdit"
-          v-model="form.encryptionKey"
-          :message-type="errors.encryptionKey ? 'error' : 'info'"
-          :message="errors.encryptionKey || secretHint" />
         <p class="fz-px-12 neutral-500 m-0" data-test="workspace-info">
           Nomor dari akun ini dipasang ke workspace di Pengaturan Workspace →
           tab WhatsApp.
         </p>
         <p class="fz-px-12 neutral-500 m-0">
-          Callback Key dan Encryption Key diambil dari Everpro Dashboard → API /
-          App Integration. Nilai tidak ditampilkan kembali setelah disimpan.
+          Callback Key dan Encryption Key diisi setelah akun berhasil ditambahkan,
+          di halaman detail akun (setelah Webhook URL dipasang di Everpro).
         </p>
       </form>
     </template>

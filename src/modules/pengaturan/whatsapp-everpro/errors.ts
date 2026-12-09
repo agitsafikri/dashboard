@@ -1,7 +1,7 @@
 // Pemetaan data.code → teks Indonesia (spec backend §7)
 const ERROR_MESSAGES: Record<string, string> = {
   EVERPRO_AUTH_FAILED:
-    'Autentikasi ke Everpro gagal. Periksa Client Key dan Client Secret.',
+    'Autentikasi ke Everpro gagal. Periksa API Key dan API Secret Key.',
   EVERPRO_ACCOUNT_IN_USE:
     'Akun masih dipakai workspace. Lepas device dari workspace terlebih dahulu.',
   ACTIVE_CHANNEL_CANNOT_BE_REMOVED:
