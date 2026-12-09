@@ -4,6 +4,11 @@ import { useEverproStore } from '~/modules/pengaturan/whatsapp-everpro/stores/ev
 import {
   describeWarning,
 } from '~/modules/pengaturan/workspace-management/whatsapp/labels';
+import {
+  EMPTY_DEVICE_TEXT,
+  buildEverproOptions,
+  rawPhone,
+} from '~/modules/pengaturan/workspace-management/whatsapp/utils/deviceOptions';
 import type {
   BindingPurpose,
   SelectOption,
@@ -36,7 +41,6 @@ const activeProvider = computed(() => setting.value?.provider ?? 'GOWA');
 const everpro = computed(() => setting.value?.everpro ?? null);
 const everproEnabled = computed(() => everproStore.enabled !== false);
 
-const rawPhone = (n?: string | null) => (n ? `+${String(n).replace(/^\+/, '')}` : null);
 
 const gowaOptions = computed<SelectOption[]>(() =>
   whatsappStore.availableWhatsapp.map((w: any) => ({
@@ -51,29 +55,12 @@ const gowaCurrent = computed(() => {
     : null;
 });
 
-const deviceName = (d: {
-  phoneNumber: string;
-  accountLabel?: string | null;
-  deviceName?: string | null;
-}) =>
-  `${rawPhone(d.phoneNumber)}${
-    d.accountLabel || d.deviceName
-      ? ` · ${d.accountLabel || d.deviceName}`
-      : ''
-  }`;
-
-const everproOptions = computed<SelectOption[]>(() => {
-  const opts = store.devices.map((d) => ({
-    name: deviceName(d),
-    value: d.id,
-  }));
-  const cur = everpro.value;
-  // device terpasang tidak selalu ikut di available-devices
-  if (cur && !opts.some((o) => o.value === cur.deviceId)) {
-    opts.unshift({ name: rawPhone(cur.phoneNumber) ?? '-', value: cur.deviceId });
-  }
-  return opts;
-});
+const everproOptions = computed<SelectOption[]>(() =>
+  buildEverproOptions(store.devices, everpro.value)
+);
+const everproEmptyText = computed(() =>
+  store.devices.length === 0 ? EMPTY_DEVICE_TEXT : 'Belum ada nomor Everpro terpasang'
+);
 const everproCurrent = computed(() => rawPhone(everpro.value?.phoneNumber));
 
 const switchTargetNumber = computed(() =>
@@ -234,7 +221,7 @@ onBeforeUnmount(() =>
             show-autoreply
             :autoreply-confirmed="setting.autoReplyDisabledConfirmed"
             :autoreply-loading="autoreplyLoading"
-            empty-text="Belum ada nomor Everpro terpasang"
+            :empty-text="everproEmptyText"
             @save="(v) => saveChannel('EVERPRO', v)"
             @autoreply="toggleAutoreply"
             @activate="switchTarget = 'EVERPRO'" />
@@ -243,8 +230,9 @@ onBeforeUnmount(() =>
           v-if="everproEnabled && store.devices.length === 0 && !everpro"
           class="fz-px-12 neutral-500 m-8-top"
           data-test="no-device">
-          Belum ada device Everpro tersedia. Tambahkan akun Everpro untuk
-          workspace ini di Pengaturan → Whatsapp Everpro, lalu sinkronkan device.
+          <RouterLink to="/pengaturan/whatsapp-everpro">
+            Kelola akun Everpro
+          </RouterLink>
         </p>
       </div>
 

@@ -6,6 +6,7 @@ import {
   everproErrorCode,
   everproErrorMessage,
 } from '~/modules/pengaturan/whatsapp-everpro/errors';
+import { activeChannelMessage } from '~/modules/pengaturan/workspace-management/whatsapp/utils/deviceOptions';
 import type {
   AvailableDevice,
   SelectOption,
@@ -113,8 +114,18 @@ export const useWorkspaceWhatsappStore = defineStore('workspaceWhatsappStore', {
       };
       const res = await this._run(
         () => putData('api_url', `${base(workspaceId)}/channel`, payload),
-        { successAlert: 'Nomor WhatsApp berhasil disimpan' }
+        { successAlert: 'Nomor WhatsApp berhasil disimpan', silent: true }
       );
+      if (!res.success) {
+        // ACTIVE_CHANNEL_CANNOT_BE_REMOVED: pesan tergantung ganti vs lepas
+        const message =
+          res.code === 'ACTIVE_CHANNEL_CANNOT_BE_REMOVED' &&
+          'everproDeviceId' in patch
+            ? activeChannelMessage(patch.everproDeviceId ?? null)
+            : res.message;
+        useAlertStore().setAlert(message || 'Gagal', 'danger');
+        res.message = message;
+      }
       if (res.success) await this.fetchSetting(workspaceId);
       return res;
     },

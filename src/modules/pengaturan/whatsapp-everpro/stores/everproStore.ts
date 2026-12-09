@@ -32,7 +32,6 @@ export const useEverproStore = defineStore('everproStore', {
     detail: null as EverproAccountDetail | null,
     templates: [] as EverproTemplate[],
     templatePagination: { page: 1, totalPages: 1, total: 0 },
-    workspaces: [] as { name: string; value: number }[],
   }),
 
   actions: {
@@ -155,18 +154,6 @@ export const useEverproStore = defineStore('everproStore', {
       );
     },
 
-    async onWorkspaceOptions() {
-      const res = await this._run<any[]>(() =>
-        getData('api_url', 'workspace/list')
-      );
-      if (res.success) {
-        this.workspaces = (res.data ?? []).map((w: any) => ({
-          name: w.namaWorkspace ?? w.name,
-          value: w.id,
-        }));
-      }
-      return res;
-    },
   },
 });
 

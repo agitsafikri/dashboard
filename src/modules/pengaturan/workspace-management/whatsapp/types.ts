@@ -67,6 +67,7 @@ export interface AvailableDevice {
   id: string;
   accountId: string;
   accountLabel: string | null;
+  accountStatus?: string | null;
   deviceKey: string;
   phoneNumber: string;
   deviceName: string | null;

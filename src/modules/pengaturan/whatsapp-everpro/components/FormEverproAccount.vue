@@ -6,10 +6,7 @@ import type {
 
 interface Props {
   /** null = tambah, ada = edit */
-  account: Pick<
-    EverproAccountListItem,
-    'id' | 'label' | 'workspaceId' | 'clientKeyLast4'
-  > | null;
+  account: Pick<EverproAccountListItem, 'id' | 'label' | 'clientKeyLast4'> | null;
 }
 const props = defineProps<Props>();
 const emits = defineEmits<{ (e: 'close'): void; (e: 'saved'): void }>();
@@ -25,7 +22,6 @@ const form = reactive({
   clientSecret: '',
   callbackKey: '',
   encryptionKey: '',
-  workspaceId: (props.account?.workspaceId ?? null) as number | null,
 });
 const errors = reactive<Record<string, string>>({});
 
@@ -36,7 +32,6 @@ const secretHint = computed(() =>
 const validate = () => {
   Object.keys(errors).forEach((k) => delete errors[k]);
   if (!form.label.trim()) errors.label = 'Label wajib diisi';
-  if (!form.workspaceId) errors.workspaceId = 'Workspace wajib dipilih';
   if (!isEdit.value) {
     if (!form.clientKey.trim()) errors.clientKey = 'Client Key wajib diisi';
     if (!form.clientSecret.trim())
@@ -61,7 +56,6 @@ const submit = async () => {
   loading.value = true;
   const payload: EverproAccountPayload = {
     label: form.label.trim(),
-    workspaceId: form.workspaceId,
   };
   // kosong = tidak diubah (spec §5.3): field tidak dikirim sama sekali
   (['clientKey', 'clientSecret', 'callbackKey', 'encryptionKey'] as const).forEach(
@@ -76,8 +70,6 @@ const submit = async () => {
   if (res.success) {
     clearSecrets();
     emits('saved');
-  } else if (res.code === 'EVERPRO_ACCOUNT_ALREADY_ASSIGNED') {
-    errors.workspaceId = 'Workspace ini sudah memiliki akun Everpro';
   } else if (res.code === 'EVERPRO_AUTH_FAILED') {
     errors.clientKey = 'Autentikasi gagal, periksa kembali';
     errors.clientSecret = 'Autentikasi gagal, periksa kembali';
@@ -90,10 +82,6 @@ const close = () => {
   clearSecrets();
   emits('close');
 };
-
-onMounted(() => {
-  if (store.workspaces.length === 0) store.onWorkspaceOptions();
-});
 </script>
 
 <template>
@@ -116,15 +104,6 @@ onMounted(() => {
           :message-type="errors.label ? 'error' : 'info'"
           :message="errors.label || ''"
           placeholder="Contoh: Toko A" />
-        <SelectCustom
-          label="Workspace"
-          required
-          :list="store.workspaces"
-          :selected="form.workspaceId"
-          placeholder="Pilih workspace"
-          :message-type="errors.workspaceId ? 'error' : 'info'"
-          :message="errors.workspaceId || ''"
-          @select="(e: any) => (form.workspaceId = e.value)" />
         <InputCustom
           label="Client Key"
           type="password"
@@ -166,6 +145,10 @@ onMounted(() => {
           v-model="form.encryptionKey"
           :message-type="errors.encryptionKey ? 'error' : 'info'"
           :message="errors.encryptionKey || secretHint" />
+        <p class="fz-px-12 neutral-500 m-0" data-test="workspace-info">
+          Nomor dari akun ini dipasang ke workspace di Pengaturan Workspace →
+          tab WhatsApp.
+        </p>
         <p class="fz-px-12 neutral-500 m-0">
           Callback Key dan Encryption Key diambil dari Everpro Dashboard → API /
           App Integration. Nilai tidak ditampilkan kembali setelah disimpan.

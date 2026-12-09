@@ -227,6 +227,7 @@ onBeforeUnmount(() => {
               <th class="p-8">Nomor</th>
               <th class="p-8">Nama</th>
               <th class="p-8">Device Key</th>
+              <th class="p-8">Dipakai di</th>
               <th class="p-8">Aktif</th>
               <th class="p-8">Status</th>
             </tr>
@@ -236,6 +237,9 @@ onBeforeUnmount(() => {
               <td class="p-8">{{ d.phoneNumber }}</td>
               <td class="p-8">{{ d.deviceName || '-' }}</td>
               <td class="p-8">{{ d.deviceKey }}</td>
+              <td class="p-8" data-test="device-workspace">
+                {{ d.workspaceName || 'Belum dipasang' }}
+              </td>
               <td class="p-8">
                 <ChipCustom
                   :text="d.isActive ? 'Aktif' : 'Nonaktif'"

@@ -6,6 +6,15 @@ export interface EverproDevice {
   deviceName: string | null;
   isActive: boolean;
   status: string | null;
+  /** workspace pemakai device; null = belum dipasang (R1) */
+  workspaceId: number | null;
+  workspaceName: string | null;
+}
+
+export interface EverproUsedBy {
+  workspaceId: number;
+  workspaceName: string;
+  phoneNumber: string;
 }
 
 export interface EverproAccountListItem {
@@ -13,8 +22,7 @@ export interface EverproAccountListItem {
   label: string;
   status: 'CONNECTED' | 'DISCONNECTED' | string;
   statusReason: string | null;
-  workspaceId: number | null;
-  workspaceName: string | null;
+  usedBy: EverproUsedBy[];
   deviceCount: number;
   clientKeyLast4: string | null;
   createdAt: string;
@@ -27,7 +35,6 @@ export interface EverproAccountDetail {
   label: string;
   status: string;
   statusReason: string | null;
-  workspaceId: number | null;
   clientKeyLast4: string | null;
   hasCallbackKey: boolean;
   hasEncryptionKey: boolean;
@@ -44,7 +51,6 @@ export interface EverproAccountPayload {
   clientSecret?: string;
   callbackKey?: string;
   encryptionKey?: string;
-  workspaceId: number | null;
 }
 
 export interface EverproTemplate {

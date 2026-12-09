@@ -6,6 +6,7 @@ import plus from 'icons/Plus.vue';
 import { formatDateTime } from '~/functions/moment';
 import type { EverproAccountListItem } from '~/modules/pengaturan/whatsapp-everpro/types';
 import { STATUS_REASON_LABEL } from '~/modules/pengaturan/whatsapp-everpro/errors';
+import { formatUsedBy } from '~/modules/pengaturan/whatsapp-everpro/format';
 
 const router = useRouter();
 const store = useEverproStore();
@@ -13,7 +14,7 @@ const responsiveStore = useResponsiveStore();
 
 const columns = [
   { label: 'Label', fieldName: 'label', isSortable: false, class: 'primary fw-bold' },
-  { label: 'Workspace', fieldName: 'workspaceName', isSortable: false, class: 'text-align-center' },
+  { label: 'Dipakai di', fieldName: 'usedBy', isSortable: false, class: 'text-align-center' },
   { label: 'Status', fieldName: 'status', isSortable: false, class: 'text-align-center' },
   { label: 'Device', fieldName: 'deviceCount', isSortable: false, class: 'text-align-center' },
   { label: 'Webhook Terakhir', fieldName: 'webhookLastReceivedAt', isSortable: false, class: 'text-align-center' },
@@ -154,8 +155,13 @@ onMounted(getData);
         </div>
       </div>
     </template>
-    <template #workspaceName="props">
-      {{ props.row.workspaceName || '-' }}
+    <template #usedBy="props">
+      <div v-if="props.row.usedBy?.length" data-test="used-by">
+        <div v-for="u in props.row.usedBy" :key="`${u.workspaceId}-${u.phoneNumber}`">
+          {{ formatUsedBy(u) }}
+        </div>
+      </div>
+      <span v-else class="neutral-500" data-test="used-by-empty">Belum dipasang</span>
     </template>
     <template #status="props">
       <ChipCustom

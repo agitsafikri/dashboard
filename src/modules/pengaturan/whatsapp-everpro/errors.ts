@@ -4,8 +4,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Autentikasi ke Everpro gagal. Periksa Client Key dan Client Secret.',
   EVERPRO_ACCOUNT_IN_USE:
     'Akun masih dipakai workspace. Lepas device dari workspace terlebih dahulu.',
-  EVERPRO_ACCOUNT_ALREADY_ASSIGNED:
-    'Workspace ini sudah memiliki akun Everpro.',
+  ACTIVE_CHANNEL_CANNOT_BE_REMOVED:
+    'Pindah ke Gateway dulu sebelum mengganti ke akun Everpro lain.',
   EVERPRO_DEVICE_NOT_FOUND: 'Device Everpro tidak ditemukan.',
   EVERPRO_DEVICE_INACTIVE: 'Device Everpro tidak aktif.',
   EVERPRO_ACCOUNT_DISCONNECTED: 'Akun Everpro sedang terputus.',
