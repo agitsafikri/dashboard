@@ -3,6 +3,8 @@ import {
   CATEGORY_OPTIONS,
   OFFICIAL_MENU_HINT,
   STATUS_OPTIONS,
+  VARIABLE_SUMMARY_EMPTY,
+  VARIABLE_SUMMARY_TOOLTIP,
   canManageOfficial,
   describeSyncResult,
   disabledReason,
@@ -11,6 +13,7 @@ import {
   setupStatusOf,
   showGowaBanner,
   validateSyncName,
+  variableSummaryOf,
 } from '~/modules/template-official/logic';
 import { isMarketing } from '~/modules/pengaturan/workspace-management/whatsapp/labels';
 import type { OfficialTemplate } from '~/modules/template-official/types';
@@ -145,10 +148,7 @@ const onSaved = async () => {
 
 const formatDate = (v?: string | null) =>
   v ? new Date(v).toLocaleString('id-ID') : '-';
-const variableSummary = (r: OfficialTemplate) => {
-  const btn = (r.buttons ?? []).reduce((n, b) => n + (b.count || 0), 0);
-  return `H ${r.headerParamCount ?? 0} · B ${r.bodyParamCount ?? 0} · T ${btn}`;
-};
+const variableSummary = (r: OfficialTemplate) => variableSummaryOf(r);
 
 onMounted(async () => {
   if (!active.value) return;
@@ -331,7 +331,22 @@ watch(active, (v) => {
           </p>
         </template>
         <template #variables="{ row }">
-          <span>{{ variableSummary(row) }}</span>
+          <span class="variable-summary" :title="VARIABLE_SUMMARY_TOOLTIP">
+            <span v-if="variableSummary(row).empty" class="variable-muted">{{
+              VARIABLE_SUMMARY_EMPTY
+            }}</span>
+            <template v-else>
+              <template
+                v-for="(p, i) in variableSummary(row).parts"
+                :key="p.label"
+              >
+                <span v-if="i > 0" class="variable-muted"> · </span>
+                <span :class="{ 'variable-muted': p.count === 0 }">{{
+                  p.text
+                }}</span>
+              </template>
+            </template>
+          </span>
         </template>
         <template #setup="{ row }">
           <Badge
@@ -377,6 +392,12 @@ watch(active, (v) => {
 </template>
 
 <style scoped>
+.variable-summary {
+  white-space: nowrap;
+}
+.variable-muted {
+  color: #9aa3ab;
+}
 .notice {
   background: #f5f7f8;
   border-radius: 6px;

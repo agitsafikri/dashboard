@@ -205,3 +205,43 @@ export const renderDraftPreview = (
   if (last < text.length) out.push({ text: text.slice(last), variable: false });
   return out;
 };
+
+/** Ringkasan kolom Variabel: jumlah {{n}} di Header, Isi (body), dan Tombol. */
+export interface VariableSummaryInput {
+  headerParamCount?: number | null;
+  bodyParamCount?: number | null;
+  buttons?: { count?: number | null }[] | null;
+}
+export interface VariableSummaryPart {
+  label: string;
+  count: number;
+  text: string;
+}
+export interface VariableSummary {
+  empty: boolean;
+  parts: VariableSummaryPart[];
+  text: string;
+}
+export const VARIABLE_SUMMARY_EMPTY = 'Tanpa variabel';
+export const VARIABLE_SUMMARY_TOOLTIP =
+  'Jumlah variabel {{n}} di Header, Isi pesan, dan Tombol template ini';
+
+export const variableSummaryOf = (t: VariableSummaryInput): VariableSummary => {
+  const buttons = (t.buttons ?? []).reduce((n, b) => n + (b?.count || 0), 0);
+  const raw: [string, number][] = [
+    ['Header', t.headerParamCount || 0],
+    ['Isi', t.bodyParamCount || 0],
+    ['Tombol', buttons],
+  ];
+  const parts = raw.map(([label, count]) => ({
+    label,
+    count,
+    text: `${label} ${count}`,
+  }));
+  const empty = parts.every((p) => p.count === 0);
+  return {
+    empty,
+    parts,
+    text: empty ? VARIABLE_SUMMARY_EMPTY : parts.map((p) => p.text).join(' · '),
+  };
+};
