@@ -63,7 +63,7 @@ export const describeSendError = (
       ? (extra!.variables as unknown[]).map(String)
       : [];
     if (vars.length)
-      return `${message} (${vars.map((v) => VARIABLE_LABEL[v] ?? v).join(', ')})`;
+      return `${message.replace(/[.\s]+$/, '')} (${vars.map((v) => VARIABLE_LABEL[v] ?? v).join(', ')})`;
   }
   return message;
 };

@@ -125,3 +125,23 @@ test('tautan setup hanya untuk OWNER/ADMIN dan error TEMPLATE_MAPPING_NOT_SET', 
   assert.equal(needsSetupLink('TEMPLATE_MAPPING_NOT_SET'), true);
   assert.equal(needsSetupLink('WINDOW_CLOSED'), false);
 });
+
+test('amplop NYATA: variables flat di data (ORDER_REQUIRED_FOR_TEMPLATE)', () => {
+  const err = { response: { data: { success: false, message: 'Template ini butuh order aktif pada percakapan ini', data: { variables: ['kode_order'], code: 'ORDER_REQUIRED_FOR_TEMPLATE' } } } };
+  const extra = everproErrorExtra(err);
+  assert.deepEqual(extra.variables, ['kode_order']);
+  assert.equal('code' in extra, false);
+  assert.equal(
+    describeSendError('ORDER_REQUIRED_FOR_TEMPLATE', everproErrorMessage(err), extra),
+    'Template ini butuh order aktif pada percakapan ini (Kode order)'
+  );
+});
+test('amplop NYATA: TEMPLATE_VARIABLE_EMPTY + templateId/purposes flat', () => {
+  const err = { response: { data: { data: { variables: ['nama_kontak', 'kode_order'], templateId: 't1', purposes: ['FOLLOWUP-COD'], code: 'TEMPLATE_VARIABLE_EMPTY' } } } };
+  const extra = everproErrorExtra(err);
+  assert.deepEqual(extra.variables, ['nama_kontak', 'kode_order']);
+  assert.equal(extra.templateId, 't1');
+  assert.deepEqual(extra.purposes, ['FOLLOWUP-COD']);
+  assert.match(describeSendError('TEMPLATE_VARIABLE_EMPTY', everproErrorMessage(err), extra), /\(Nama kontak, Kode order\)$/);
+  assert.deepEqual(everproErrorExtra({ response: { data: { data: { code: 'X' } } } }), {});
+});

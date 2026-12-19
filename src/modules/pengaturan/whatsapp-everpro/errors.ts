@@ -39,11 +39,20 @@ export const everproErrorCode = (err: any): string | undefined =>
   err?.response?.data?.data?.code ?? err?.response?.data?.code;
 
 /**
- * `extra` dari error backend (mis. `variables`, `templateId`). Amplop belum
- * final di kontrak: baca data.data.extra lalu data.extra.
+ * Info tambahan error backend (`variables`, `templateId`, `purposes`).
+ * Amplop nyata: `data` objek FLAT (kunci `code` dibuang); fallback
+ * data.data.extra lalu data.extra.
  */
-export const everproErrorExtra = (err: any): Record<string, any> =>
-  err?.response?.data?.data?.extra ?? err?.response?.data?.extra ?? {};
+export const everproErrorExtra = (err: any): Record<string, any> => {
+  const body = err?.response?.data;
+  const flat = body?.data;
+  if (flat && typeof flat === 'object' && !Array.isArray(flat)) {
+    const { code: _code, extra: nested, ...rest } = flat;
+    if (Object.keys(rest).length) return rest;
+    if (nested && typeof nested === 'object') return nested;
+  }
+  return body?.extra ?? {};
+};
 
 export const everproErrorMessage = (err: any): string => {
   const code = everproErrorCode(err);
