@@ -66,7 +66,44 @@ const assignedTotal = computed(
 );
 
 //  HELPER FUNCTIONS
+// Status/provider pesan (Everpro). Field dibaca toleran: backend lama tidak
+// mengirimnya dan pesan gowa tetap tampil seperti sebelumnya.
+const mapDeliveryFields = (msg: any) => ({
+  status: msg.status ? String(msg.status).toUpperCase() : null,
+  errorCode: msg.errorCode ?? null,
+  errorMessage: msg.errorMessage ?? null,
+  channelProvider: msg.channelProvider ?? msg.provider ?? null,
+  fromInactiveChannel: msg.fromInactiveChannel === true,
+});
+
+const STATUS_RANK: Record<string, number> = {
+  SENT: 1,
+  DELIVERED: 2,
+  READ: 3,
+  PLAYED: 3,
+};
+
+/** Status hanya boleh naik; FAILED selalu diterapkan (spec §5.4). */
+const applyStatusUpdate = (history: any[] | undefined, data: any) => {
+  if (!history || !data) return;
+  const target = history.find(
+    (m: any) => String(m.id) === String(data.chatId ?? data.id)
+  );
+  if (!target) return;
+  const next = String(data.status || '').toUpperCase();
+  if (next === 'FAILED') {
+    target.status = 'FAILED';
+    target.errorCode = data.errorCode ?? null;
+    target.errorMessage = data.errorMessage ?? null;
+    return;
+  }
+  const nextRank = STATUS_RANK[next] ?? 0;
+  const curRank = STATUS_RANK[target.status] ?? 0;
+  if (nextRank > curRank) target.status = next;
+};
+
 const mapMessageToUI = (msg: any) => ({
+  ...mapDeliveryFields(msg),
   id: msg.id,
   type: msg.type || msg.messageType || 'TEXT',
   mediaLink: msg.mediaLink || null,
@@ -352,6 +389,9 @@ const handleSelectChat = async (chat: ChatItem) => {
       }
 
       if (detailRes.success && detailRes.data) {
+        actualChat.provider = detailRes.data.provider ?? null;
+        actualChat.windowOpen = detailRes.data.windowOpen ?? null;
+        actualChat.windowExpiresAt = detailRes.data.windowExpiresAt ?? null;
         actualChat.name = detailRes.data.namaKontak || actualChat.name;
         actualChat.phone = detailRes.data.phoneNumber || actualChat.phone;
         actualChat.handledBy = detailRes.data.handledBy;
@@ -392,6 +432,7 @@ const handleSelectChat = async (chat: ChatItem) => {
           : new Date().toLocaleTimeString().slice(0, 5);
 
         const incomingMsg = {
+          ...mapDeliveryFields(newMessage),
           id: newMessage.id || Date.now(),
           isCustomer: newMessage.pengirim === 'CUSTOMER',
           senderName:
@@ -425,6 +466,12 @@ const handleSelectChat = async (chat: ChatItem) => {
             : null,
         };
 
+        // Pesan masuk membuka kembali sesi 24 jam (Everpro)
+        if (incomingMsg.isCustomer && actualChat.provider === 'EVERPRO') {
+          actualChat.windowOpen = true;
+          actualChat.windowExpiresAt = new Date(Date.now() + 24 * 3600000).toISOString();
+        }
+
         if (actualChat.history) {
           const exists = actualChat.history.find(
             (m: any) => String(m.id) === String(incomingMsg.id)
@@ -436,6 +483,8 @@ const handleSelectChat = async (chat: ChatItem) => {
             actualChat.history.push(incomingMsg);
           }
         }
+      } else if (type === 'MESSAGE_STATUS_UPDATED') {
+        applyStatusUpdate(actualChat.history, newMessage);
       } else if (
         type === 'CONVERSATION_DETAIL_UPDATED' ||
         type === 'CONVERSATION_UPDATED'
@@ -550,6 +599,9 @@ const handleSendMessage = async (
       });
 
       if (!res.success) {
+        if ((res as any).code === 'WINDOW_CLOSED' && selectedChat.value) {
+          (selectedChat.value as any).windowOpen = false;
+        }
         alertStore.setAlert(res.message || 'Jaringan Bermasalah', 'danger');
       }
       return done({ ok: !!res.success });

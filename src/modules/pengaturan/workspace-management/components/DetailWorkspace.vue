@@ -1,7 +1,18 @@
 <script setup lang="ts">
 import squareEditOutline from 'icons/SquareEditOutline.vue';
+import {
+  buildUpdatePayload,
+  channelInfoText,
+} from '~/modules/pengaturan/workspace-management/logic';
 
 const route = useRoute();
+const tabs = [
+  { title: 'Umum', value: 'umum' },
+  { title: 'WhatsApp', value: 'whatsapp' },
+];
+const activeTab = ref(route.query.tab === 'whatsapp' ? 'whatsapp' : 'umum');
+const initialTabTitle =
+  tabs.find((t) => t.value === activeTab.value)?.title ?? tabs[0].title;
 
 const headerStore = useHeaderStore();
 const workspaceStore = useWorkspaceStore();
@@ -10,6 +21,8 @@ const alertStore = useAlertStore();
 const loading: Ref<string | null> = ref(null);
 const modal: Ref<string | null> = ref(null);
 const roValueWhatsapp = ref('');
+
+const channelInfo = computed(() => channelInfoText(workspaceStore.item));
 
 const closeModal = () => {
   modal.value = null;
@@ -43,11 +56,6 @@ const validateData = () => {
       required: true,
       minLength: 3,
     },
-    wabaId: {
-      label: 'Nomor Waba',
-      required: true,
-      minLength: 3,
-    },
   };
 
   error += validateForm(validation, workspaceStore.item, workspaceStore.info);
@@ -66,9 +74,7 @@ const submitData = async () => {
     );
     return;
   }
-  let payload: any = { ...workspaceStore.item };
-  delete payload.gudang;
-  delete payload.users;
+  const payload: any = buildUpdatePayload(workspaceStore.item);
   const response = await workspaceStore.onUpdate(payload);
   if (response.success) {
     closeModal();
@@ -106,9 +112,15 @@ onMounted(() => {
           :message-type="workspaceStore.info.namaWorkspace.type"
           :message="workspaceStore.info.namaWorkspace.message"
           placeholder="Nama Workspace" />
+        <p
+          v-if="channelInfo"
+          class="w-max-p-60 m-8-bottom neutral-500"
+          data-test="channel-info">
+          {{ channelInfo }}
+        </p>
         <SelectCustom
           class="w-max-p-60"
-          label="Tautkan Nomor Waba"
+          :label="channelInfo ? 'Ganti Nomor GOWA (opsional)' : 'Tautkan Nomor Waba'"
           field-id="nomor-waba"
           field-name="nomor-waba"
           placeholder="Pilih Nomor Waba"
@@ -116,7 +128,6 @@ onMounted(() => {
           :ro-value="roValueWhatsapp"
           :selected="workspaceStore.item.wabaId"
           @select="handleSelectWhatsapp"
-          required
           :message-type="workspaceStore.info.wabaId.type"
           :message="workspaceStore.info.wabaId.message" />
       </div>
@@ -153,10 +164,21 @@ onMounted(() => {
       </ButtonCustom>
     </div>
   </div>
+  <TabsWrapper
+    class="m-16-top"
+    :tabs="tabs"
+    :pre-selected-title="initialTabTitle"
+    @tab-change="activeTab = $event" />
+  <template v-if="activeTab === 'umum'">
   <ListWorkspaceDomain />
   <ListWorkspaceUser />
   <ListWorkspaceGudang />
   <ListWorkspaceTemplateChat />
+  </template>
+  <WorkspaceWhatsappTab
+    v-else-if="activeTab === 'whatsapp' && route.params.id"
+    :workspace-id="route.params.id as string"
+    :workspace-name="workspaceStore.item.namaWorkspace" />
 </template>
 
 <style lang="scss">

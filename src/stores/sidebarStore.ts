@@ -6,6 +6,7 @@ interface Menu {
   route?: { name: string };
   isActive: boolean;
   isOpen?: boolean;
+  requires?: 'everproChannelAttached';
   children?: Menu[];
 }
 
@@ -35,9 +36,31 @@ const baseMenus: Menu[] = [
     isOpen: false,
     children: [
       { icon: '', label: 'Inbox', route: { name: 'chat' }, isActive: false },
-      { icon: '', label: 'Template Chat', route: { name: 'template-chat' }, isActive: false },
       { icon: '', label: 'Campaign', route: { name: 'campaign' }, isActive: false },
       { icon: '', label: 'Label', route: { name: 'chat-label' }, isActive: false },
+    ],
+  },
+  // K-OT3: grup tingkat atas tepat di bawah "Chat"
+  {
+    icon: 'message-text-outline',
+    label: 'Template Chat',
+    isActive: false,
+    isOpen: false,
+    children: [
+      {
+        icon: '',
+        label: 'Template Reguler',
+        route: { name: 'template-chat-reguler' },
+        isActive: false,
+      },
+      {
+        icon: '',
+        label: 'Template Official',
+        route: { name: 'template-chat-official' },
+        isActive: false,
+        // K-OT1: nonaktif sampai nomor Everpro terpasang di workspace aktif
+        requires: 'everproChannelAttached',
+      },
     ],
   },
   {

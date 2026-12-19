@@ -1,10 +1,18 @@
 <script setup lang="ts">
-// page
+const authStore = useAuthStore();
+const router = useRouter();
+// Blast belum didukung untuk provider EVERPRO (spec §6.9)
+const blocked = computed(
+  () => authStore.user.activeWorkspace?.whatsappProvider === 'EVERPRO'
+);
+onMounted(() => {
+  if (blocked.value) router.replace({ name: 'campaign' });
+});
 </script>
 
 <template>
   <DashboardContent>
-    <CampaignWizard />
+    <CampaignWizard v-if="!blocked" />
   </DashboardContent>
 </template>
 

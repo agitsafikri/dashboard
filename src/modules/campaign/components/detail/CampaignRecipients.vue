@@ -2,10 +2,12 @@
 import { messageChip } from '~/modules/campaign/utils/statusColor'
 import { formatDateTime } from '~/functions/moment'
 import type { MessageStatus } from '~/modules/campaign/types'
+import { isEverpro, recipientReasonText } from '~/modules/campaign/utils/everproBlast'
 import refresh from 'icons/Refresh.vue'
 
 const props = defineProps<{ campaignId: string }>()
 const store = useCampaignStore()
+const everpro = computed(() => isEverpro(store.detail?.provider))
 
 const statusOptions = [
   { name: 'Semua Status', value: '' },
@@ -19,7 +21,7 @@ const statusOptions = [
   { name: 'Dilewati', value: 'SKIPPED' },
 ]
 
-const columns = [
+const baseColumns = [
   { label: 'No. Telepon', fieldName: 'phone', isSortable: false },
   { label: 'Nama', fieldName: 'name', isSortable: false },
   { label: 'Status', fieldName: 'status', isSortable: false },
@@ -27,6 +29,15 @@ const columns = [
   { label: 'Terkirim', fieldName: 'sentAt', isSortable: false },
   { label: 'Balasan', fieldName: 'firstReplyMessage', isSortable: false },
 ]
+const columns = computed(() =>
+  everpro.value
+    ? [
+        ...baseColumns.slice(0, 3),
+        { label: 'Keterangan', fieldName: 'lastError', isSortable: false },
+        ...baseColumns.slice(3),
+      ]
+    : baseColumns
+)
 
 const pagination = computed(() => ({
   page: store.recipientReq.page,
@@ -81,6 +92,15 @@ onMounted(loadData)
         <ChipCustom
           :text="messageChip(props.row.status)?.label ?? props.row.status"
           :type="messageChip(props.row.status)?.type ?? 'info'" />
+      </template>
+      <template #lastError="props">
+        <span
+          v-if="recipientReasonText(props.row.status, props.row.lastError)"
+          style="font-size: 12px;"
+          data-test="recipient-reason">
+          {{ recipientReasonText(props.row.status, props.row.lastError) }}
+        </span>
+        <span v-else>-</span>
       </template>
       <template #sentAt="props">
         {{ props.row.sentAt ? formatDateTime(props.row.sentAt) : '-' }}

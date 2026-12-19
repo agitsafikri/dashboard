@@ -244,6 +244,26 @@
           }
         }
 
+        // K-OT1: item Template Official nonaktif (nomor Everpro belum terpasang)
+        &.submenu-disabled {
+          .disabled-item {
+            padding: 0.5rem 1rem;
+            color: #9e9e9e;
+            font-weight: normal;
+            cursor: not-allowed;
+            .hint {
+              display: block;
+              padding-left: 12px;
+              font-size: 11px;
+              line-height: 1.3;
+            }
+          }
+          :hover {
+            cursor: not-allowed;
+            background-color: transparent;
+          }
+        }
+
         &.active {
           background-color: map.get(color.$colors, secondary, 200);
           border-right: 5px solid map.get(color.$colors, secondary, base);

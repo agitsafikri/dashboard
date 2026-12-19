@@ -4,6 +4,21 @@ import plus from 'icons/Plus.vue';
 import squareEditOutline from 'icons/SquareEditOutline.vue';
 import { setDelimiter } from '~/functions/delimiter';
 import { formatPhoneNumber } from '~/functions/formater';
+import { useAuthStore } from '~/modules/auth/stores/authStore';
+import { useEverproStore } from '~/modules/pengaturan/whatsapp-everpro/stores/everproStore';
+import {
+  CHANNEL_HELP_TEXT,
+  CHANNEL_LABEL,
+  EVERPRO_EMPTY_TEXT,
+  buildCreateDeviceOptions,
+  buildCreatePayload,
+  canChooseEverpro,
+  channelNumberOf,
+  clearedSelection,
+  providerBadgeOf,
+  validateChannel,
+  type ChannelChoice,
+} from '~/modules/pengaturan/workspace-management/logic';
 
 const responsiveStore = useResponsiveStore();
 const workspaceStore = useWorkspaceStore();
@@ -11,6 +26,9 @@ const whatsappStore = useWhatsappStore();
 const locationStore = useLocationStore();
 const alertStore = useAlertStore();
 const userStore = useUserStore();
+const authStore = useAuthStore();
+const everproStore = useEverproStore();
+const workspaceWaStore = useWorkspaceWhatsappStore();
 const router = useRouter();
 const columns = [
   {
@@ -26,7 +44,7 @@ const columns = [
     class: 'w-200',
   },
   {
-    label: 'Nomor Waba',
+    label: 'Nomor Kanal',
     fieldName: 'nomorWaba',
     isSortable: false,
     class: 'w-200',
@@ -60,6 +78,48 @@ const roValueDistrict = ref('');
 const selectedUsers: Ref<any> = ref([]);
 const roValueWhatsapp = ref('');
 
+// Kanal WhatsApp (modal Tambah): tepat satu dari GOWA / Everpro
+const channel: Ref<ChannelChoice> = ref('GOWA');
+const everproDeviceId = ref('');
+const roValueEverpro = ref('');
+const channelError = ref('');
+const devicesLoaded = ref(false);
+const showEverpro = computed(() =>
+  canChooseEverpro(everproStore.enabled, authStore.user.role)
+);
+const everproOptions = computed(() =>
+  buildCreateDeviceOptions(workspaceWaStore.devices)
+);
+
+const resetChannel = () => {
+  channel.value = 'GOWA';
+  const c = clearedSelection();
+  everproDeviceId.value = c.everproDeviceId;
+  roValueEverpro.value = '';
+  roValueWhatsapp.value = '';
+  channelError.value = '';
+};
+
+const loadEverproDevices = async () => {
+  if (authStore.user.role !== 'OWNER') return;
+  if (everproStore.enabled === null) await everproStore.probe();
+  if (!showEverpro.value) return;
+  devicesLoaded.value = false;
+  await workspaceWaStore.fetchDevices();
+  devicesLoaded.value = true;
+};
+
+const changeChannel = (value: ChannelChoice) => {
+  channel.value = value;
+  const c = clearedSelection();
+  workspaceStore.item.wabaId = c.wabaId;
+  everproDeviceId.value = c.everproDeviceId;
+  roValueWhatsapp.value = '';
+  roValueEverpro.value = '';
+  channelError.value = '';
+  workspaceStore.info.wabaId = { type: 'info', message: '' };
+};
+
 const closeModal = () => {
   modal.value = null;
   loading.value = null;
@@ -67,6 +127,7 @@ const closeModal = () => {
   roValueCity.value = '';
   roValueDistrict.value = '';
   selectedUsers.value = [];
+  resetChannel();
 };
 
 const openModal = (type: string, item = initWorkspace()) => {
@@ -76,6 +137,10 @@ const openModal = (type: string, item = initWorkspace()) => {
     else workspaceStore.item = { ...item };
 
     workspaceStore.resetInfo();
+    if (type === 'add') {
+      resetChannel();
+      loadEverproDevices();
+    }
   }
 };
 
@@ -154,6 +219,14 @@ const handleSelectDistrict = (selected: any) => {
 const handleSelectWhatsapp = (selected: any) => {
   workspaceStore.item.wabaId = selected.value;
   roValueWhatsapp.value = selected.name;
+  channelError.value = '';
+};
+
+const handleSelectEverpro = (selected: any) => {
+  if (selected.disabled) return;
+  everproDeviceId.value = selected.value;
+  roValueEverpro.value = selected.name;
+  channelError.value = '';
 };
 
 const handleSelectUser = (selected: any) => {
@@ -185,11 +258,6 @@ const validateData = () => {
   let validation: any = {
     namaWorkspace: {
       label: 'Nama Workspace',
-      required: true,
-      minLength: 3,
-    },
-    wabaId: {
-      label: 'Nomor Waba',
       required: true,
       minLength: 3,
     },
@@ -227,6 +295,13 @@ const validateData = () => {
     workspaceStore.info.gudang
   );
 
+  const channelMessage = validateChannel(channel.value, {
+    wabaId: workspaceStore.item.wabaId,
+    everproDeviceId: everproDeviceId.value,
+  });
+  channelError.value = channelMessage ?? '';
+  if (channelMessage) error++;
+
   return error;
 };
 
@@ -241,8 +316,10 @@ const submitData = async () => {
     );
     return;
   }
-  let payload: any = { ...workspaceStore.item };
-  if (modal.value === 'add') delete payload.id;
+  const payload: any = buildCreatePayload(workspaceStore.item, channel.value, {
+    wabaId: workspaceStore.item.wabaId,
+    everproDeviceId: everproDeviceId.value,
+  });
   const response = await workspaceStore.onStore(payload);
   if (response.success) {
     closeModal();
@@ -335,18 +412,72 @@ onMounted(() => {
           :message-type="workspaceStore.info.namaWorkspace.type"
           :message="workspaceStore.info.namaWorkspace.message"
           placeholder="Nama Workspace" />
-        <SelectCustom
-          class="w-max-p-60"
-          label="Tautkan Nomor Waba"
-          field-id="nomor-waba"
-          field-name="nomor-waba"
-          placeholder="Pilih Nomor Waba"
-          :list="whatsappStore.availableWhatsapp"
-          :ro-value="roValueWhatsapp"
-          @select="handleSelectWhatsapp"
-          required
-          :message-type="workspaceStore.info.wabaId.type"
-          :message="workspaceStore.info.wabaId.message" />
+        <fieldset class="w-max-p-60 m-8-bottom channel-block" data-test="channel-block">
+          <legend class="fz-px-14">
+            {{ showEverpro ? CHANNEL_LABEL : 'Tautkan Nomor Waba' }}
+            <span class="danger">*</span>
+          </legend>
+          <div v-if="showEverpro" class="d-flex gap-16 m-8-bottom">
+            <label class="d-flex align-items-center gap-8">
+              <input
+                type="radio"
+                name="kanal-whatsapp"
+                value="GOWA"
+                :checked="channel === 'GOWA'"
+                data-test="channel-radio-GOWA"
+                @change="changeChannel('GOWA')" />
+              <span>Nomor GOWA</span>
+            </label>
+            <label class="d-flex align-items-center gap-8">
+              <input
+                type="radio"
+                name="kanal-whatsapp"
+                value="EVERPRO"
+                :checked="channel === 'EVERPRO'"
+                data-test="channel-radio-EVERPRO"
+                @change="changeChannel('EVERPRO')" />
+              <span>Device Everpro</span>
+            </label>
+          </div>
+          <SelectCustom
+            v-if="channel === 'GOWA'"
+            label=""
+            field-id="nomor-waba"
+            field-name="nomor-waba"
+            placeholder="Pilih Nomor Waba"
+            :list="whatsappStore.availableWhatsapp"
+            :ro-value="roValueWhatsapp"
+            :selected="workspaceStore.item.wabaId"
+            @select="handleSelectWhatsapp"
+            :message-type="channelError ? 'error' : 'info'"
+            :message="channelError" />
+          <template v-else>
+            <p
+              v-if="devicesLoaded && everproOptions.length === 0"
+              class="fz-px-12 neutral-500 m-8-bottom"
+              data-test="everpro-empty">
+              {{ EVERPRO_EMPTY_TEXT }}
+            </p>
+            <SelectCustom
+              v-else
+              label=""
+              field-id="device-everpro"
+              field-name="device-everpro"
+              placeholder="Pilih Device Everpro"
+              :list="everproOptions"
+              :ro-value="roValueEverpro"
+              :selected="everproDeviceId"
+              @select="handleSelectEverpro"
+              :message-type="channelError ? 'error' : 'info'"
+              :message="channelError" />
+            <p v-if="channelError && everproOptions.length === 0" class="danger fz-px-12">
+              {{ channelError }}
+            </p>
+          </template>
+          <p v-if="showEverpro" class="fz-px-12 neutral-500" data-test="channel-help">
+            {{ CHANNEL_HELP_TEXT }}
+          </p>
+        </fieldset>
         <MultipleSelectCustom
           class="w-max-p-60"
           label="Tambah User"
@@ -472,7 +603,20 @@ onMounted(() => {
       </div>
     </template>
     <template #nomorWaba="props">
-      <span>{{ formatPhoneNumber(props.row.nomorWaba) }}</span>
+      <div class="d-flex align-items-center gap-8">
+        <span>{{
+          channelNumberOf(props.row)
+            ? formatPhoneNumber(channelNumberOf(props.row)!)
+            : '-'
+        }}</span>
+        <span
+          v-if="providerBadgeOf(props.row.provider)"
+          class="chip"
+          :class="`chip-${providerBadgeOf(props.row.provider)!.type}`"
+          data-test="provider-badge">
+          {{ providerBadgeOf(props.row.provider)!.text }}
+        </span>
+      </div>
     </template>
     <template #totalUser="props">
       <div class="text-align-center">
@@ -501,3 +645,16 @@ onMounted(() => {
     </template>
   </Table>
 </template>
+
+<style scoped>
+.channel-block {
+  border: 0;
+  padding: 0;
+  margin-left: 0;
+  margin-right: 0;
+}
+.channel-block legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+</style>

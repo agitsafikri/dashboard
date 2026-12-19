@@ -1,11 +1,26 @@
 <script setup lang="ts">
 import { formatDateTime } from '~/functions/moment'
 import type { CampaignDetail, CampaignProgress } from '~/modules/campaign/types'
+import {
+  isEverpro,
+  pauseBannerOf,
+  categoryBadgeOf,
+  OFFICIAL_TEMPLATE_PATH,
+} from '~/modules/campaign/utils/everproBlast'
 
 const props = defineProps<{
   progress: CampaignProgress | null
   detail: CampaignDetail | null
 }>()
+
+const everpro = computed(() => isEverpro(props.detail?.provider))
+const categoryBadge = computed(() => categoryBadgeOf(props.detail?.templateCategory))
+const pauseBanner = computed(() =>
+  pauseBannerOf(
+    props.progress?.status ?? props.detail?.status,
+    props.progress?.pauseReason ?? props.detail?.pauseReason
+  )
+)
 
 const targetLabel: Record<string, string> = {
   ALL_VALID: 'Semua Valid (Existing + New)',
@@ -15,6 +30,7 @@ const targetLabel: Record<string, string> = {
 const sourceLabel: Record<string, string> = {
   TEMPLATE: 'Template',
   CUSTOM: 'Custom',
+  OFFICIAL: 'Template Official',
 }
 
 const progressPercent = computed(() => props.progress?.percentage ?? 0)
@@ -31,6 +47,18 @@ const mediaType = computed<'image' | 'video' | 'other' | null>(() => {
 
 <template>
   <div v-if="progress && detail">
+    <!-- Banner jeda (Everpro) -->
+    <div
+      v-if="pauseBanner"
+      class="p-16 m-16-bottom"
+      :style="{ background: pauseBanner.type === 'danger' ? '#fdecea' : '#fff8e1', borderRadius: '8px' }"
+      role="alert"
+      data-test="pause-banner">
+      <p class="fw-bold">{{ pauseBanner.text }}</p>
+      <router-link v-if="pauseBanner.link" :to="OFFICIAL_TEMPLATE_PATH" class="primary-color">
+        Buka Template Official
+      </router-link>
+    </div>
     <!-- Progress bar -->
     <div class="card p-16 m-16-bottom">
       <div class="d-flex align-items-center justify-content-between m-8-bottom">
@@ -63,6 +91,13 @@ const mediaType = computed<'image' | 'video' | 'other' | null>(() => {
           <td style="padding: 6px 0; color: #6c757d; width: 160px;">Sumber Pesan</td>
           <td style="padding: 6px 0;">{{ sourceLabel[detail.messageSource] ?? detail.messageSource }}</td>
         </tr>
+        <tr v-if="everpro">
+          <td style="padding: 6px 0; color: #6c757d;">Template</td>
+          <td style="padding: 6px 0;" data-test="detail-template">
+            {{ detail.templateName || '-' }}
+            <ChipCustom v-if="categoryBadge" :text="categoryBadge.text" :type="categoryBadge.type" />
+          </td>
+        </tr>
         <tr>
           <td style="padding: 6px 0; color: #6c757d;">Target</td>
           <td style="padding: 6px 0;">{{ targetLabel[detail.targetType] ?? detail.targetType }}</td>
@@ -90,6 +125,7 @@ const mediaType = computed<'image' | 'video' | 'other' | null>(() => {
         style="white-space: pre-wrap; word-break: break-word; line-height: 1.5;">
         {{ detail.messageContent }}
       </p>
+      <p v-else-if="everpro" class="secondary-color">Isi pesan mengikuti template Official (lihat Template Official).</p>
       <p v-else class="secondary-color">Tidak ada isi pesan.</p>
 
       <template v-if="detail.mediaLink">

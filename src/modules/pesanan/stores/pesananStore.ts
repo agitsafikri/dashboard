@@ -1,5 +1,12 @@
 import { appendUniqueById } from '~/functions/tableHelper';
 
+import {
+  useFollowupMock,
+  mockResend,
+  mockFollowup,
+} from '~/modules/pengaturan/whatsapp-setting/followupMock';
+import { errorMessageOf } from '~/modules/pengaturan/whatsapp-setting/followup';
+
 const alertStore = useAlertStore();
 const prefix = 'order';
 
@@ -137,9 +144,34 @@ export const usePesananStore = defineStore('pesananStore', {
         errorHelper(err);
       }
     },
+    async onResendFollowup(id: string) {
+      try {
+        if (useFollowupMock()) {
+          const followup = mockResend();
+          alertStore.setAlert('Follow-up berhasil dikirim ulang', 'success');
+          return { success: true, followup };
+        }
+        const response: any = await postData(
+          'api_url',
+          `/${prefix}/${id}/followup/resend`,
+          {}
+        );
+        alertStore.setAlert(
+          response.data?.message || 'Follow-up berhasil dikirim ulang',
+          'success'
+        );
+        return { success: true, followup: response.data?.data };
+      } catch (err: any) {
+        const message = errorMessageOf(err);
+        alertStore.setAlert(message, 'danger');
+        return { success: false, message };
+      }
+    },
     async onDetail(id: string) {
       try {
         const response = await getData('api_url', `/${prefix}/${id}`);
+        if (useFollowupMock() && response.data.data)
+          response.data.data.followup = mockFollowup();
         this.item = response.data.data;
         alertStore.setAlert(response.data.message, 'success');
         return response.data;
