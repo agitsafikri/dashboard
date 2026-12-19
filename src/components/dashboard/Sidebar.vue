@@ -6,11 +6,16 @@ import cogOutline from 'icons/CogOutline.vue';
 import forumOutline from 'icons/ForumOutline.vue';
 import inboxOutline from 'icons/InboxOutline.vue';
 import menuDown from 'icons/MenuDown.vue';
+import messageTextOutline from 'icons/MessageTextOutline.vue';
 import officeBuildingOutline from 'icons/OfficeBuildingOutline.vue';
 import viewDashboardOutline from 'icons/ViewDashboardOutline.vue';
 import logoFUll from '~/assets/images/logo-full.png';
 import logo from '~/assets/images/logo.png';
 import { convertSentenceCase } from '~/functions/formater';
+import {
+  OFFICIAL_MENU_HINT,
+  isOfficialMenuActive,
+} from '~/modules/template-official/logic';
 
 const router = useRouter() as any;
 const route = useRoute();
@@ -38,6 +43,10 @@ const handleChangeWorkspace = (event: any) => {
     location.reload();
   }
 };
+
+const isChildDisabled = (child: any) =>
+  child.requires === 'everproChannelAttached' &&
+  !isOfficialMenuActive(authStore.user.activeWorkspace);
 
 const handleParentMenuClick = (menu: any) => {
   if (!sidebarStore.isSidebarOpen) {
@@ -130,6 +139,8 @@ onMounted(() => {
               <a class="d-flex align-items-center w-p-100">
                 <div class="icon">
                   <forum-outline v-if="menu.icon === 'forum-outline'" />
+                  <message-text-outline
+                    v-else-if="menu.icon === 'message-text-outline'" />
                 </div>
                 <div class="label">{{ menu.label }}</div>
                 <menu-down
@@ -146,8 +157,24 @@ onMounted(() => {
                 v-for="child in menu.children"
                 :key="child.label"
                 class="menu submenu-item"
-                :class="{ active: child.isActive }">
+                :class="{
+                  active: child.isActive,
+                  'submenu-disabled': isChildDisabled(child),
+                }">
+                <div
+                  v-if="isChildDisabled(child)"
+                  class="disabled-item"
+                  aria-disabled="true"
+                  data-test="menu-template-official-disabled"
+                  tabindex="0"
+                  :title="OFFICIAL_MENU_HINT">
+                  <div class="label" style="padding-left: 12px">
+                    {{ child.label }}
+                  </div>
+                  <small class="hint">{{ OFFICIAL_MENU_HINT }}</small>
+                </div>
                 <router-link
+                  v-else
                   :to="child.route"
                   @click="sidebarStore.onChangeMenu(child)">
                   <div class="label" style="padding-left: 12px">{{ child.label }}</div>

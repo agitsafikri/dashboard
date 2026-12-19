@@ -1,20 +1,13 @@
-<script setup lang="ts">
-const authStore = useAuthStore();
-const workspaceId = computed(() => String(authStore.user.activeWorkspace.id));
-</script>
+<script setup lang="ts"></script>
 
 <template>
-  <DashboardContent>
-    <ListWorkspaceTemplateChat :workspace-id="workspaceId" />
-  </DashboardContent>
+  <div />
 </template>
 
+<!-- Bookmark lama /template-chat tetap jalan: arahkan ke Template Reguler. -->
 <route lang="yaml">
 name: template-chat
+redirect: /template-chat/reguler
 meta:
-  layout: dashboardLayout
   requiredAuth: 1
-  breadcrumb:
-    - name: Template Chat
-      route: null
 </route>

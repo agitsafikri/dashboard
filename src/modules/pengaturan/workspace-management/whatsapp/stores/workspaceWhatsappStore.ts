@@ -126,7 +126,14 @@ export const useWorkspaceWhatsappStore = defineStore('workspaceWhatsappStore', {
         useAlertStore().setAlert(message || 'Gagal', 'danger');
         res.message = message;
       }
-      if (res.success) await this.fetchSetting(workspaceId);
+      if (res.success) {
+        await this.fetchSetting(workspaceId);
+        // menu Template Official aktif/nonaktif tanpa reload (K-OT1)
+        useAuthStore().setWorkspaceEverproAttached(
+          workspaceId,
+          !!this.setting?.everpro?.deviceId
+        );
+      }
       return res;
     },
 

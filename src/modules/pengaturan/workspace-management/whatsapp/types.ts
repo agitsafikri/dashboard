@@ -59,6 +59,8 @@ export interface TemplateVariable {
   key: string;
   label: string;
   placeholder: string;
+  /** ORDER | CONTACT (spec official-template §5.2); kosong = ORDER */
+  source?: 'ORDER' | 'CONTACT' | string;
 }
 
 export interface AvailableDevice {

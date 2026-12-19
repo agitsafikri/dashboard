@@ -6,7 +6,9 @@ const tabs = [
   { title: 'Umum', value: 'umum' },
   { title: 'WhatsApp', value: 'whatsapp' },
 ];
-const activeTab = ref('umum');
+const activeTab = ref(route.query.tab === 'whatsapp' ? 'whatsapp' : 'umum');
+const initialTabTitle =
+  tabs.find((t) => t.value === activeTab.value)?.title ?? tabs[0].title;
 
 const headerStore = useHeaderStore();
 const workspaceStore = useWorkspaceStore();
@@ -161,7 +163,7 @@ onMounted(() => {
   <TabsWrapper
     class="m-16-top"
     :tabs="tabs"
-    :pre-selected-title="tabs[0].title"
+    :pre-selected-title="initialTabTitle"
     @tab-change="activeTab = $event" />
   <template v-if="activeTab === 'umum'">
   <ListWorkspaceDomain />

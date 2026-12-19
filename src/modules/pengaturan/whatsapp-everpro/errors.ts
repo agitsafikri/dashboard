@@ -11,7 +11,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   EVERPRO_ACCOUNT_DISCONNECTED: 'Akun Everpro sedang terputus.',
   EVERPRO_ERROR: 'Gagal menghubungi Everpro. Coba lagi beberapa saat.',
   EVERPRO_MISCONFIGURED: 'Konfigurasi modul Everpro belum lengkap di server.',
-  FORBIDDEN: 'Hanya OWNER yang dapat mengelola akun Everpro.',
+  FORBIDDEN: 'Anda tidak memiliki izin untuk tindakan ini.',
   VALIDATION_ERROR: 'Data yang diisi belum lengkap.',
   WINDOW_CLOSED: 'Sesi 24 jam dengan customer sudah berakhir.',
   INSUFFICIENT_CREDIT: 'Saldo Everpro tidak cukup.',
@@ -24,6 +24,14 @@ const ERROR_MESSAGES: Record<string, string> = {
   SWITCH_BLOCKED: 'Belum bisa pindah provider. Lengkapi persyaratan.',
   EVERPRO_AUTOREPLY_NOT_CONFIRMED:
     'Konfirmasi dulu bahwa auto-reply Everpro sudah dimatikan.',
+  TARGET_CHANNEL_NOT_READY:
+    'Pasang nomor Everpro di workspace ini terlebih dahulu.',
+  MAPPING_IN_USE:
+    'Pemetaan masih dipakai Template Binding Follow-up. Ganti template binding terlebih dahulu.',
+  TEMPLATE_MAPPING_NOT_SET: 'Variabel template belum di-setup.',
+  ORDER_REQUIRED_FOR_TEMPLATE:
+    'Template ini butuh order aktif pada percakapan ini.',
+  TEMPLATE_VARIABLE_EMPTY: 'Ada variabel template yang nilainya kosong.',
   BLAST_NOT_SUPPORTED_FOR_PROVIDER: 'Blast belum tersedia untuk provider ini.',
 };
 

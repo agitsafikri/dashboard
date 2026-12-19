@@ -56,6 +56,15 @@ export const useAuthStore = defineStore('authStore', {
       apply(this.user.activeWorkspace);
       (this.user.workspaces ?? []).forEach(apply);
     },
+    /** Nomor Everpro terpasang/dilepas (PUT whatsapp-setting/channel) → menu Template Official ikut berubah. */
+    setWorkspaceEverproAttached(workspaceId: string | number, attached: boolean) {
+      const apply = (w: any) => {
+        if (w && String(w.id) === String(workspaceId))
+          w.everproChannelAttached = attached;
+      };
+      apply(this.user.activeWorkspace);
+      (this.user.workspaces ?? []).forEach(apply);
+    },
     setActiveWorkspace(workspace: any) {
       this.user.activeWorkspace = workspace;
     },
