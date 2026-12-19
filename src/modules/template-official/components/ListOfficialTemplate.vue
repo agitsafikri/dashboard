@@ -208,7 +208,10 @@ watch(active, (v) => {
     </div>
 
     <template v-else>
-      <TemplateWarningBanner :warnings="waStore.setting?.templateWarnings" />
+      <TemplateWarningBanner
+        :warnings="waStore.setting?.templateWarnings"
+        :provider="waStore.setting?.provider"
+        :blockers="waStore.setting?.switchBlockers" />
       <div
         v-if="showBanner"
         class="info p-12 m-8-bottom"

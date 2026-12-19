@@ -10,6 +10,7 @@ import {
   buildEverproOptions,
   rawPhone,
 } from '~/modules/pengaturan/workspace-management/whatsapp/utils/deviceOptions';
+import { gowaActivateHint } from '~/modules/pengaturan/workspace-management/logic';
 import type {
   BindingPurpose,
   SelectOption,
@@ -195,6 +196,8 @@ onBeforeUnmount(() =>
             :saving="savingChannel === 'GOWA'"
             :allow-clear="false"
             empty-text="Belum ada nomor Gateway terpasang"
+            :activate-disabled="!setting.wabaId"
+            :activate-hint="gowaActivateHint(setting.wabaId)"
             @save="(v) => saveChannel('GOWA', v)"
             @activate="switchTarget = 'GOWA'" />
           <ChannelCard
@@ -228,6 +231,8 @@ onBeforeUnmount(() =>
       <TemplateWarningBanner
         v-if="everproEnabled"
         :warnings="setting.templateWarnings"
+        :provider="setting.provider"
+        :blockers="setting.switchBlockers"
         :link-to="OFFICIAL_TEMPLATE_PATH" />
 
       <FollowupSettingCard :workspace-id="workspaceId" />

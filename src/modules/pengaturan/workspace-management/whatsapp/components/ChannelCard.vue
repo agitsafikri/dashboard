@@ -32,6 +32,9 @@ interface Props {
   emptyText: string;
   /** false = nomor tidak bisa dikosongkan (Gateway: wabaId wajib) */
   allowClear?: boolean;
+  /** radio "jadikan aktif" dinonaktifkan (mis. GOWA tanpa nomor, D-W6) */
+  activateDisabled?: boolean;
+  activateHint?: string | null;
 }
 const props = defineProps<Props>();
 const emits = defineEmits<{
@@ -133,11 +136,17 @@ const handleSelect = (item: any) => {
         type="radio"
         :value="provider"
         :checked="isActive"
-        :disabled="isActive"
+        :disabled="isActive || activateDisabled"
         data-test="provider-radio"
         @change="handleActivate" />
       <span>{{ isActive ? 'Provider aktif' : 'Gunakan sebagai provider aktif' }}</span>
     </label>
+    <p
+      v-if="activateHint && !isActive"
+      class="fz-px-12 neutral-500 m-4-top"
+      data-test="activate-hint">
+      {{ activateHint }}
+    </p>
   </div>
 </template>
 

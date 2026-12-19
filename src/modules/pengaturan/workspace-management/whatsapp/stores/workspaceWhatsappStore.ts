@@ -85,11 +85,14 @@ export const useWorkspaceWhatsappStore = defineStore('workspaceWhatsappStore', {
       return res;
     },
 
-    async fetchDevices(workspaceId: string | number) {
+    /** workspaceId opsional (BE R6a): tanpa itu = device bebas untuk workspace baru. */
+    async fetchDevices(workspaceId?: string | number) {
       const res = await this._run<AvailableDevice[]>(() =>
-        getData('api_url', 'whatsapp-everpro/available-devices', {
-          workspaceId,
-        })
+        getData(
+          'api_url',
+          'whatsapp-everpro/available-devices',
+          workspaceId === undefined ? undefined : { workspaceId }
+        )
       );
       if (res.success) this.devices = res.data ?? [];
       return res;
