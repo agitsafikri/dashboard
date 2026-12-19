@@ -7,15 +7,11 @@ import type {
 export const PURPOSES: BindingPurpose[] = [
   'FOLLOWUP-COD',
   'FOLLOWUP-TRANSFER',
-  'CONFIRMATION-COD',
-  'CONFIRMATION-TRANSFER',
 ];
 
 export const PURPOSE_LABEL: Record<string, string> = {
   'FOLLOWUP-COD': 'Follow-up COD',
   'FOLLOWUP-TRANSFER': 'Follow-up Transfer',
-  'CONFIRMATION-COD': 'Konfirmasi COD',
-  'CONFIRMATION-TRANSFER': 'Konfirmasi Transfer',
 };
 
 export const PROVIDER_LABEL: Record<string, string> = {
@@ -44,6 +40,16 @@ export const sampleValue = (key: string, label?: string) =>
 
 export const WEBHOOK_BLOCKER_TEXT =
   'Isi Callback Key dan Encryption Key akun Everpro (Pengaturan -> Whatsapp Everpro -> detail akun)';
+
+/**
+ * Konfirmasi dikirim sebagai teks biasa (tanpa template Meta). Backend lama
+ * masih bisa mengirim FOLLOWUP_TEMPLATE_NOT_SET:CONFIRMATION-*; abaikan.
+ */
+export const isIgnoredBlocker = (code: string) =>
+  code.startsWith('FOLLOWUP_TEMPLATE_NOT_SET:CONFIRMATION-');
+
+export const filterBlockers = (codes: string[] | null | undefined) =>
+  (codes ?? []).filter((c) => !isIgnoredBlocker(c));
 
 /**
  * switchBlockers dari backend → kalimat Indonesia.

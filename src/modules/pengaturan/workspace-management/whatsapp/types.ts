@@ -3,9 +3,7 @@ export type WorkspaceProvider = 'GOWA' | 'EVERPRO';
 
 export type BindingPurpose =
   | 'FOLLOWUP-COD'
-  | 'FOLLOWUP-TRANSFER'
-  | 'CONFIRMATION-COD'
-  | 'CONFIRMATION-TRANSFER';
+  | 'FOLLOWUP-TRANSFER';
 
 export interface ParamMapping {
   header: string[];

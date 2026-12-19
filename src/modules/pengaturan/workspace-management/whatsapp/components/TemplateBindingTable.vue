@@ -35,9 +35,9 @@ const rows = computed(() =>
 
 <template>
   <div class="card p-16 m-16-top" id="wa-section-binding">
-    <h3 class="primary m-8-bottom">Template Everpro untuk Follow-up & Konfirmasi</h3>
+    <h3 class="primary m-8-bottom">Template Everpro untuk Follow-up</h3>
     <p class="fz-px-12 neutral-500 m-8-bottom">
-      Dipakai saat follow-up/konfirmasi harus dikirim di luar sesi 24 jam
+      Dipakai saat follow-up harus dikirim di luar sesi 24 jam
       (berbayar). Di dalam sesi, sistem memakai Template Chat biasa (gratis).
     </p>
     <p v-if="!enabled" class="neutral-500" data-test="binding-disabled">
@@ -95,6 +95,9 @@ const rows = computed(() =>
         </tbody>
       </table>
     </div>
+    <p class="fz-px-12 neutral-500 m-8-top" data-test="binding-note">
+      Pesan konfirmasi dikirim sebagai teks biasa dan tidak memerlukan template Meta.
+    </p>
   </div>
 </template>
 

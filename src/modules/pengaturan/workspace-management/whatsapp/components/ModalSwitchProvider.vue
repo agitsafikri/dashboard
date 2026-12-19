@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   describeBlocker,
+  filterBlockers,
   PROVIDER_LABEL,
 } from '~/modules/pengaturan/workspace-management/whatsapp/labels';
 
@@ -20,11 +21,12 @@ const emits = defineEmits<{
   (e: 'goto', section: 'channel' | 'binding'): void;
 }>();
 
+const activeBlockers = computed(() => filterBlockers(props.blockers));
 const blocked = computed(
-  () => props.target === 'EVERPRO' && props.blockers.length > 0
+  () => props.target === 'EVERPRO' && activeBlockers.value.length > 0
 );
 const items = computed(() =>
-  props.blockers.map((code) => ({ code, ...describeBlocker(code) }))
+  activeBlockers.value.map((code) => ({ code, ...describeBlocker(code) }))
 );
 </script>
 
