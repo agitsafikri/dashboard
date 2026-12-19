@@ -1,6 +1,16 @@
 <script setup lang="ts">
+/*
+ * QA manual (Pengaturan Workspace > WhatsApp > Koneksi & Provider Aktif):
+ * 1. Batal saat blocked: pilih provider lain yang punya blocker -> modal blocker -> Batal.
+ *    Harap: kartu aktif tetap "Provider aktif", kartu lain tetap "Gunakan sebagai provider aktif".
+ *    Sama untuk tautan "Perbaiki"/"Buka pengaturan" dan SWITCH_BLOCKED.
+ * 2. Batal saat tidak blocked: pilih provider lain -> modal konfirmasi -> Batal. Tampilan tidak berubah.
+ * 3. Pindah sukses: GOWA -> Everpro, konfirmasi. Tanda "Provider aktif" pindah ke Everpro.
+ * 4. Pindah balik: Everpro -> GOWA, konfirmasi (dan coba Batal). Tanda pindah/tetap benar.
+ */
 import {
   PROVIDER_LABEL,
+  isProviderChecked,
 } from '~/modules/pengaturan/workspace-management/whatsapp/labels';
 import type { SelectOption } from '~/modules/pengaturan/workspace-management/whatsapp/types';
 
@@ -30,7 +40,17 @@ const emits = defineEmits<{
   (e: 'autoreply', value: boolean): void;
 }>();
 
-const isActive = computed(() => props.activeProvider === props.provider);
+const isActive = computed(() =>
+  isProviderChecked(props.activeProvider, props.provider)
+);
+
+// Radio hanya cerminan provider aktif dari store. Klik tidak boleh mengubah
+// state native: kembalikan centang lalu serahkan keputusan ke modal.
+// Radio tanpa `name` bersama tidak saling mencabut centang antar kartu.
+const handleActivate = (e: Event) => {
+  (e.target as HTMLInputElement).checked = isActive.value;
+  emits('activate');
+};
 const selected = ref<string>(props.currentValue ?? '');
 watch(
   () => props.currentValue,
@@ -111,11 +131,11 @@ const handleSelect = (item: any) => {
     <label class="d-flex align-items-center gap-8 provider-radio">
       <input
         type="radio"
-        :name="`provider-active`"
         :value="provider"
         :checked="isActive"
         :disabled="isActive"
-        @change="emits('activate')" />
+        data-test="provider-radio"
+        @change="handleActivate" />
       <span>{{ isActive ? 'Provider aktif' : 'Gunakan sebagai provider aktif' }}</span>
     </label>
   </div>

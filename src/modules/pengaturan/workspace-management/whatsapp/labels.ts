@@ -160,3 +160,9 @@ export const renderTemplateText = (
     return v ? { text: v, variable: false } : p;
   });
 };
+
+/** Radio provider selalu mengikuti provider aktif dari store, bukan state native browser. */
+export const isProviderChecked = (
+  activeProvider: string | null | undefined,
+  provider: string
+): boolean => activeProvider === provider;
