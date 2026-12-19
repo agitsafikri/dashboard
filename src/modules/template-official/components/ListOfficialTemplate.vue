@@ -57,6 +57,8 @@ const load = async () => {
     page: request.page,
     limit: request.show,
   });
+  // templateWarnings dari whatsapp-setting (non-blocking); gagal tidak mengganggu daftar
+  waStore.fetchSetting(props.workspaceId);
   if (res.success) {
     request.totalPage = Math.max(1, Math.ceil(store.total / request.show));
   }
@@ -206,6 +208,7 @@ watch(active, (v) => {
     </div>
 
     <template v-else>
+      <TemplateWarningBanner :warnings="waStore.setting?.templateWarnings" />
       <div
         v-if="showBanner"
         class="info p-12 m-8-bottom"

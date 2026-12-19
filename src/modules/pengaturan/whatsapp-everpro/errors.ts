@@ -38,6 +38,13 @@ const ERROR_MESSAGES: Record<string, string> = {
 export const everproErrorCode = (err: any): string | undefined =>
   err?.response?.data?.data?.code ?? err?.response?.data?.code;
 
+/**
+ * `extra` dari error backend (mis. `variables`, `templateId`). Amplop belum
+ * final di kontrak: baca data.data.extra lalu data.extra.
+ */
+export const everproErrorExtra = (err: any): Record<string, any> =>
+  err?.response?.data?.data?.extra ?? err?.response?.data?.extra ?? {};
+
 export const everproErrorMessage = (err: any): string => {
   const code = everproErrorCode(err);
   if (code && ERROR_MESSAGES[code]) return ERROR_MESSAGES[code];

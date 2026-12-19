@@ -6,8 +6,10 @@ import type { SendMessagePayload } from '~/modules/chat/types';
 import { UPLOAD_CONCURRENCY } from '~/modules/chat/utils/attachment';
 import {
   everproErrorCode,
+  everproErrorExtra,
   everproErrorMessage,
 } from '~/modules/pengaturan/whatsapp-everpro/errors';
+import { describeSendError } from '~/modules/chat/sendTemplateLogic';
 
 const prefix = 'conversation';
 
@@ -283,24 +285,46 @@ export const useChatStore = defineStore('chatStore', {
       }
     },
 
-    /** Kirim template Everpro dari inbox (spec §6.6). Error dipetakan dari data.code. */
+    /** Kirim template Everpro dari inbox. Tanpa `parameters`: server menyelesaikan nilai dari pemetaan (spec §5.3). */
     async sendTemplate(payload: {
       conversationId: string;
       everproTemplateId: string;
-      parameters: {
-        header: string[];
-        body: string[];
-        buttons: { index: string; values: string[] }[];
-      };
     }) {
       try {
         const response = await postData('api_url', `/chat/send-template`, payload);
         return response.data;
       } catch (err: any) {
+        const code = everproErrorCode(err);
         return {
           success: false,
-          message: everproErrorMessage(err),
-          code: everproErrorCode(err),
+          message: describeSendError(
+            code,
+            everproErrorMessage(err),
+            everproErrorExtra(err)
+          ),
+          code,
+        };
+      }
+    },
+
+    /** Pratinjau teks terender (spec §5.3). Error dipetakan seperti sendTemplate. */
+    async previewSendTemplate(conversationId: string, everproTemplateId: string) {
+      try {
+        const response = await getData('api_url', `/chat/send-template/preview`, {
+          conversationId,
+          everproTemplateId,
+        });
+        return { success: true, data: response.data?.data as any };
+      } catch (err: any) {
+        const code = everproErrorCode(err);
+        return {
+          success: false,
+          message: describeSendError(
+            code,
+            everproErrorMessage(err),
+            everproErrorExtra(err)
+          ),
+          code,
         };
       }
     },

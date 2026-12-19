@@ -1,6 +1,5 @@
 import type {
   BindingPurpose,
-  TemplateBinding,
   WorkspaceTemplate,
 } from './types';
 
@@ -38,6 +37,8 @@ const SAMPLE: Record<string, string> = {
 export const sampleValue = (key: string, label?: string) =>
   SAMPLE[key] ?? `[${label || key}]`;
 
+export const OFFICIAL_TEMPLATE_PATH = '/template-chat/official';
+
 export const WEBHOOK_BLOCKER_TEXT =
   'Isi Callback Key dan Encryption Key akun Everpro (Pengaturan -> Whatsapp Everpro -> detail akun)';
 
@@ -57,7 +58,21 @@ export const filterBlockers = (codes: string[] | null | undefined) =>
  */
 export const describeBlocker = (
   code: string
-): { text: string; section: 'channel' | 'binding'; href?: string } => {
+): {
+  text: string;
+  section: 'channel' | 'binding';
+  href?: string;
+  linkLabel?: string;
+} => {
+  if (code.startsWith('FOLLOWUP_TEMPLATE_MAPPING_NOT_READY:')) {
+    const purpose = code.split(':')[1];
+    return {
+      text: `Variabel template ${PURPOSE_LABEL[purpose] ?? purpose} belum di-setup`,
+      section: 'binding',
+      href: OFFICIAL_TEMPLATE_PATH,
+      linkLabel: 'Atur variabel',
+    };
+  }
   if (code.startsWith('FOLLOWUP_TEMPLATE_NOT_SET:')) {
     const purpose = code.split(':')[1];
     return {
@@ -102,6 +117,59 @@ export const describeWarning = (code: string) => {
   return code;
 };
 
+/** templateWarnings[] (GET whatsapp-setting) → teks banner non-blocking. */
+export const describeTemplateWarning = (code: string): string => {
+  if (code.startsWith('FOLLOWUP_TEMPLATE_MAPPING_NOT_READY:')) {
+    const purpose = code.split(':')[1];
+    return `Variabel template ${PURPOSE_LABEL[purpose] ?? purpose} belum di-setup atau perlu diperbarui. Follow-up akan gagal sampai variabel diatur.`;
+  }
+  return code;
+};
+
+/** Template yang boleh dipilih di dropdown binding / modal kirim (APPROVED, bukan AUTHENTICATION). */
+export const isSelectableTemplate = (t: {
+  status?: string | null;
+  category?: string | null;
+  canConfigure?: boolean;
+}): boolean => {
+  if (typeof t.canConfigure === 'boolean') return t.canConfigure;
+  return (
+    (t.status ?? 'APPROVED').toUpperCase() === 'APPROVED' &&
+    (t.category || '').toUpperCase() !== 'AUTHENTICATION'
+  );
+};
+
+export const NOT_SETUP_REASON = 'Belum di-setup';
+
+/** Alasan template nonaktif di dropdown; null = boleh dipilih. */
+export const templateDisabledReason = (t: {
+  setupStatus?: string | null;
+}): string | null => (t.setupStatus === 'READY' ? null : NOT_SETUP_REASON);
+
+/** Opsi dropdown template: nonaktif + alasan bila setupStatus != READY. */
+export const buildTemplateOptions = (
+  templates: {
+    id: string;
+    name: string;
+    language: string;
+    category?: string;
+    status?: string | null;
+    canConfigure?: boolean;
+    setupStatus?: string | null;
+  }[],
+  withCategory = false
+) =>
+  templates.filter(isSelectableTemplate).map((t) => {
+    const reason = templateDisabledReason(t);
+    const base = `${t.name} (${t.language})${withCategory && t.category ? ` · ${t.category}` : ''}`;
+    return {
+      name: reason ? `${base} — ${reason}` : base,
+      value: t.id,
+      disabled: !!reason,
+      reason,
+    };
+  });
+
 export const isMarketing = (category?: string | null) =>
   (category || '').toUpperCase() === 'MARKETING';
 
@@ -116,16 +184,6 @@ export const templateParamTotal = (t?: WorkspaceTemplate | null) =>
       (t.bodyParamCount || 0) +
       buttonParamEntries(t).reduce((n, b) => n + b.count, 0)
     : 0;
-
-export const mappedCount = (b?: TemplateBinding | null) => {
-  const m = b?.paramMapping;
-  if (!m) return 0;
-  return (
-    (m.header?.length ?? 0) +
-    (m.body?.length ?? 0) +
-    (m.buttons ?? []).reduce((n, x) => n + (x.params?.length ?? 0), 0)
-  );
-};
 
 export interface TextPart {
   text: string;

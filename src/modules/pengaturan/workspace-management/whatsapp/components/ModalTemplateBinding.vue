@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import {
+  OFFICIAL_TEMPLATE_PATH,
   PURPOSE_LABEL,
-  buttonParamEntries,
+  buildTemplateOptions,
   isMarketing,
   renderTemplateText,
-  sampleValue,
-  VARIABLE_FALLBACK_LABEL,
 } from '~/modules/pengaturan/workspace-management/whatsapp/labels';
 import type {
   BindingPurpose,
   TemplateBinding,
-  TemplateVariable,
   WorkspaceTemplate,
 } from '~/modules/pengaturan/workspace-management/whatsapp/types';
 
@@ -19,57 +17,29 @@ interface Props {
   purpose: BindingPurpose | null;
   binding: TemplateBinding | null;
   templates: WorkspaceTemplate[];
-  variables: TemplateVariable[];
   loading: boolean;
-  /** pesan error dari server, tampil inline di modal */
+  /** pesan error dari server, tampil inline di modal (termasuk TEMPLATE_MAPPING_NOT_SET) */
   serverError?: string;
 }
 const props = defineProps<Props>();
 const emits = defineEmits<{
+  (
+    e: 'save',
+    payload: { purpose: BindingPurpose; everproTemplateId: string }
+  ): void;
   (e: 'close'): void;
-  (e: 'save', payload: any): void;
 }>();
 
 const templateId = ref('');
-const header = ref<string[]>([]);
-const body = ref<string[]>([]);
-const buttons = ref<Record<string, string[]>>({});
 const touched = ref(false);
 
 const template = computed(
   () => props.templates.find((t) => t.id === templateId.value) ?? null
 );
+// APPROVED non-AUTHENTICATION; setupStatus != READY tampil nonaktif "Belum di-setup"
 const templateOptions = computed(() =>
-  props.templates.map((t) => ({
-    name: `${t.name} (${t.language}) · ${t.category}`,
-    value: t.id,
-  }))
+  buildTemplateOptions(props.templates, true)
 );
-const variableOptions = computed(() =>
-  props.variables.map((v) => ({
-    name: v.label || VARIABLE_FALLBACK_LABEL[v.key] || v.key,
-    value: v.key,
-  }))
-);
-const labelOf = (key: string) =>
-  variableOptions.value.find((o) => o.value === key)?.name ?? key;
-
-const btnEntries = computed(() => buttonParamEntries(template.value));
-
-const resetMapping = (t: WorkspaceTemplate | null, existing?: any) => {
-  const fill = (n: number, src?: string[]) =>
-    Array.from({ length: n }, (_, i) => src?.[i] ?? '');
-  header.value = fill(t?.headerParamCount ?? 0, existing?.header);
-  body.value = fill(t?.bodyParamCount ?? 0, existing?.body);
-  const next: Record<string, string[]> = {};
-  buttonParamEntries(t).forEach((b) => {
-    const prev = (existing?.buttons ?? []).find(
-      (x: any) => String(x.index) === b.index
-    );
-    next[b.index] = fill(b.count, prev?.params);
-  });
-  buttons.value = next;
-};
 
 watch(
   () => props.visible,
@@ -78,53 +48,27 @@ watch(
     touched.value = false;
     const id = props.binding?.everproTemplateId ?? '';
     templateId.value = props.templates.some((t) => t.id === id) ? id : '';
-    resetMapping(template.value, props.binding?.paramMapping);
   },
   { immediate: true }
 );
 
 const handleSelectTemplate = (item: any) => {
-  if (item.value === templateId.value) return;
+  if (item.disabled) return;
   templateId.value = item.value;
-  resetMapping(template.value);
 };
 
-const allMapped = computed(
-  () =>
-    [
-      ...header.value,
-      ...body.value,
-      ...Object.values(buttons.value).flat(),
-    ].every(Boolean) && !!template.value
-);
-
-// Preview body: placeholder disorot, terisi dengan contoh data.
 const bodyPreview = computed(() => {
   const text = template.value?.bodyText;
-  if (!text) return [];
-  const labels = props.variables;
-  return renderTemplateText(
-    text,
-    body.value.map((k) =>
-      k ? sampleValue(k, labels.find((v) => v.key === k)?.label) : ''
-    )
-  );
+  return text ? renderTemplateText(text, []) : [];
 });
 
+// binding hanya menyimpan pilihan template; pemetaan di Template Official
 const submit = () => {
   touched.value = true;
-  if (!allMapped.value || !props.purpose || !template.value) return;
+  if (!props.purpose || !template.value) return;
   emits('save', {
     purpose: props.purpose,
     everproTemplateId: template.value.id,
-    paramMapping: {
-      header: header.value,
-      body: body.value,
-      buttons: btnEntries.value.map((b) => ({
-        index: b.index,
-        params: buttons.value[b.index],
-      })),
-    },
   });
 };
 </script>
@@ -154,11 +98,11 @@ const submit = () => {
         </div>
 
         <p
-          v-if="templates.length === 0"
+          v-if="templateOptions.length === 0"
           class="neutral-500 m-8-bottom"
           data-test="no-template">
           Belum ada template disetujui. Buat template di dashboard Everpro lalu
-          sinkronkan dari halaman detail akun Everpro.
+          sinkronkan dari halaman Template Official.
         </p>
 
         <SelectCustom
@@ -175,6 +119,15 @@ const submit = () => {
           :message="touched && !template ? 'Pilih template' : ''"
           :message-type="touched && !template ? 'error' : 'info'"
           @select="handleSelectTemplate" />
+
+        <p class="fz-px-12 m-8-top" data-test="setup-link">
+          <router-link :to="OFFICIAL_TEMPLATE_PATH" class="primary">
+            Atur variabel di Template Official
+          </router-link>
+          <span class="neutral-500">
+            — template yang belum di-setup tidak dapat dipilih.
+          </span>
+        </p>
 
         <template v-if="template">
           <div
@@ -193,59 +146,6 @@ const submit = () => {
                 <span v-else>{{ p.text }}</span>
               </template>
             </p>
-          </div>
-
-          <div v-if="header.length" class="m-8-y">
-            <p class="fw-bold m-4-bottom">Variabel Header</p>
-            <SelectCustom
-              v-for="(_, i) in header"
-              :key="`h${i}`"
-              :label="`{{${i + 1}}}`"
-              :field-id="`map-h-${i}`"
-              :field-name="`map-h-${i}`"
-              placeholder="Pilih variabel order"
-              :list="variableOptions"
-              :selected="header[i]"
-              :ro-value="header[i] ? labelOf(header[i]) : ''"
-              :message="touched && !header[i] ? 'Wajib dipetakan' : ''"
-              :message-type="touched && !header[i] ? 'error' : 'info'"
-              @select="(v: any) => (header[i] = v.value)" />
-          </div>
-          <div v-if="body.length" class="m-8-y">
-            <p class="fw-bold m-4-bottom">Variabel Body</p>
-            <SelectCustom
-              v-for="(_, i) in body"
-              :key="`b${i}`"
-              :label="`{{${i + 1}}}`"
-              :field-id="`map-b-${i}`"
-              :field-name="`map-b-${i}`"
-              placeholder="Pilih variabel order"
-              :list="variableOptions"
-              :selected="body[i]"
-              :ro-value="body[i] ? labelOf(body[i]) : ''"
-              :message="touched && !body[i] ? 'Wajib dipetakan' : ''"
-              :message-type="touched && !body[i] ? 'error' : 'info'"
-              @select="(v: any) => (body[i] = v.value)" />
-          </div>
-          <div v-for="b in btnEntries" :key="`btn${b.index}`" class="m-8-y">
-            <p class="fw-bold m-4-bottom">Variabel Tombol #{{ b.index }}</p>
-            <SelectCustom
-              v-for="(_, i) in buttons[b.index]"
-              :key="`btn${b.index}-${i}`"
-              :label="`{{${i + 1}}}`"
-              :field-id="`map-btn-${b.index}-${i}`"
-              :field-name="`map-btn-${b.index}-${i}`"
-              placeholder="Pilih variabel order"
-              :list="variableOptions"
-              :selected="buttons[b.index][i]"
-              :ro-value="
-                buttons[b.index][i] ? labelOf(buttons[b.index][i]) : ''
-              "
-              :message="touched && !buttons[b.index][i] ? 'Wajib dipetakan' : ''"
-              :message-type="
-                touched && !buttons[b.index][i] ? 'error' : 'info'
-              "
-              @select="(v: any) => (buttons[b.index][i] = v.value)" />
           </div>
         </template>
 

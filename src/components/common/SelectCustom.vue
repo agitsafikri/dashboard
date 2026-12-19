@@ -4,6 +4,8 @@ import menuUp from 'icons/MenuUp.vue';
 interface listInterface {
   name: string;
   value: string | number | boolean;
+  disabled?: boolean;
+  reason?: string | null;
 }
 interface propsInterface {
   roValue?: string;
@@ -254,13 +256,18 @@ watch(showDropdown, (isOpen) => {
         :key="`data-${index}`"
         :ref="`data-item-${index}`"
         class="dropdown-item"
-        :class="data.value === selected ? 'selected' : ''"
+        :class="[
+          data.value === selected ? 'selected' : '',
+          data.disabled ? 'is-disabled' : '',
+        ]"
+        :aria-disabled="data.disabled ? 'true' : undefined"
         @mousedown.prevent
         @click.prevent="
-          selectData({
-            ...data,
-            name: data.name ? data.name : data.value,
-          })
+          !data.disabled &&
+            selectData({
+              ...data,
+              name: data.name ? data.name : data.value,
+            })
         ">
         {{ data.name ? data.name : data.value }}
       </div>
@@ -308,5 +315,11 @@ watch(showDropdown, (isOpen) => {
   &:hover {
     background-color: rgba(0, 0, 0, 0.04);
   }
+}
+
+.dropdown-item.is-disabled {
+  color: #9ca3af;
+  cursor: not-allowed;
+  background: transparent;
 }
 </style>

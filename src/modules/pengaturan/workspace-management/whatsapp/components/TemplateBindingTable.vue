@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { SETUP_LABEL } from '~/modules/template-official/logic';
 import {
   PURPOSES,
   PURPOSE_LABEL,
-  mappedCount,
   templateParamTotal,
 } from '~/modules/pengaturan/workspace-management/whatsapp/labels';
 import type {
@@ -31,6 +31,7 @@ const rows = computed(() =>
     return { purpose, b, t, total };
   })
 );
+const setupText = (s?: string | null) => SETUP_LABEL[s || ''] ?? SETUP_LABEL.NOT_CONFIGURED;
 </script>
 
 <template>
@@ -76,10 +77,8 @@ const rows = computed(() =>
             </td>
             <td>
               <template v-if="r.b?.everproTemplateId">
-                <template v-if="r.total !== null">
-                  {{ mappedCount(r.b) }}/{{ r.total }} terpetakan
-                </template>
-                <template v-else>{{ mappedCount(r.b) }} terpetakan</template>
+                <template v-if="r.t">{{ setupText(r.t.setupStatus) }}</template>
+                <template v-else>–</template>
               </template>
               <template v-else>–</template>
             </td>

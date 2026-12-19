@@ -2,6 +2,7 @@
 import { useAuthStore } from '~/modules/auth/stores/authStore';
 import { useEverproStore } from '~/modules/pengaturan/whatsapp-everpro/stores/everproStore';
 import {
+  OFFICIAL_TEMPLATE_PATH,
   describeWarning,
 } from '~/modules/pengaturan/workspace-management/whatsapp/labels';
 import {
@@ -79,7 +80,6 @@ const load = async () => {
   await Promise.all([
     store.fetchDevices(props.workspaceId),
     store.fetchTemplates(props.workspaceId),
-    store.fetchVariables(props.workspaceId),
     whatsappStore.availableWhatsapp.length
       ? Promise.resolve()
       : whatsappStore.onGetAvailableWhatsapp(),
@@ -139,19 +139,8 @@ const bindingTemplate = computed(
 const saveBinding = async (payload: any) => {
   bindingSaving.value = true;
   bindingError.value = '';
-  // PUT mengirim seluruh daftar purpose yang sudah ada + yang diubah
-  const others = (setting.value?.templateBindings ?? [])
-    .filter((b) => b.purpose !== payload.purpose && b.everproTemplateId)
-    .map((b) => ({
-      purpose: b.purpose,
-      everproTemplateId: b.everproTemplateId,
-      paramMapping: {
-        header: b.paramMapping?.header ?? [],
-        body: b.paramMapping?.body ?? [],
-        buttons: b.paramMapping?.buttons ?? [],
-      },
-    }));
-  const res = await store.saveBindings(props.workspaceId, [...others, payload]);
+  // Hanya { purpose, everproTemplateId }; backend meng-upsert per purpose (spec §3.5)
+  const res = await store.saveBindings(props.workspaceId, [payload]);
   bindingSaving.value = false;
   if (!res.success) {
     bindingError.value = res.message || 'Gagal menyimpan';
@@ -236,6 +225,11 @@ onBeforeUnmount(() =>
         </p>
       </div>
 
+      <TemplateWarningBanner
+        v-if="everproEnabled"
+        :warnings="setting.templateWarnings"
+        :link-to="OFFICIAL_TEMPLATE_PATH" />
+
       <FollowupSettingCard :workspace-id="workspaceId" />
 
       <TemplateBindingTable
@@ -265,7 +259,6 @@ onBeforeUnmount(() =>
       :purpose="bindingPurpose"
       :binding="bindingTemplate"
       :templates="store.templates"
-      :variables="store.variables"
       :loading="bindingSaving"
       :server-error="bindingError"
       @close="bindingPurpose = null"

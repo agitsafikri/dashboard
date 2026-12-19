@@ -21,6 +21,12 @@ const emits = defineEmits<{
   (e: 'goto', section: 'channel' | 'binding'): void;
 }>();
 
+const router = useRouter();
+const goHref = (href: string) => {
+  emits('close');
+  router.push(href);
+};
+
 const activeBlockers = computed(() => filterBlockers(props.blockers));
 const blocked = computed(
   () => props.target === 'EVERPRO' && activeBlockers.value.length > 0
@@ -68,8 +74,9 @@ const items = computed(() =>
                 v-if="b.href"
                 :href="b.href"
                 class="primary m-4-left"
-                data-test="blocker-link">
-                Buka pengaturan
+                data-test="blocker-link"
+                @click.prevent="goHref(b.href)">
+                {{ b.linkLabel || 'Buka pengaturan' }}
               </a>
               <a
                 v-else

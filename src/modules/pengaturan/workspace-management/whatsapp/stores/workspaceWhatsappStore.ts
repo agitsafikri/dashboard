@@ -166,14 +166,31 @@ export const useWorkspaceWhatsappStore = defineStore('workspaceWhatsappStore', {
       return res;
     },
 
+    /**
+     * Daftar template untuk dropdown binding & modal kirim. Memakai
+     * official-templates (punya setupStatus/canConfigure/requiresOrder, spec
+     * §5.1) dan memetakan ke bentuk WorkspaceTemplate.
+     */
     async fetchTemplates(workspaceId: string | number) {
-      const res = await this._run<any>(() =>
-        getData('api_url', `${base(workspaceId)}/templates`)
+      const res = await this._run<any>(
+        () =>
+          getData('api_url', `${base(workspaceId)}/official-templates`, {
+            limit: 200,
+          }),
+        { silent: true }
       );
       if (res.success) {
         const d = res.data;
-        // backend mengembalikan List; bentuk Page (content[]) dibaca juga
-        this.templates = Array.isArray(d) ? d : (d?.content ?? []);
+        const list: any[] = Array.isArray(d) ? d : (d?.content ?? []);
+        this.templates = list.map((t) => ({
+          ...t,
+          buttonParams: t.buttonParams ?? (t.buttons ?? []).map((b: any) => ({
+            index: b.index,
+            paramCount: b.count ?? b.paramCount ?? 0,
+          })),
+        }));
+      } else {
+        this.templates = [];
       }
       return res;
     },

@@ -17,7 +17,7 @@ export interface TemplateBinding {
   templateName: string | null;
   templateStatus: string | null;
   valid: boolean;
-  paramMapping: Partial<ParamMapping> | null;
+  /** usang (spec §3.5): pemetaan kini di Template Official; backend tidak lagi membaca */
 }
 
 export interface EverproBlock {
@@ -37,6 +37,8 @@ export interface WorkspaceWhatsappSetting {
   canSwitchToEverpro: boolean;
   switchBlockers: string[];
   autoReplyDisabledConfirmed: boolean;
+  /** non-blocking, mis. FOLLOWUP_TEMPLATE_MAPPING_NOT_READY:<PURPOSE> (spec §5.6) */
+  templateWarnings?: string[];
 }
 
 export interface WorkspaceTemplate {
@@ -53,6 +55,11 @@ export interface WorkspaceTemplate {
     paramCount: number;
   }[];
   bodyText?: string | null;
+  status?: string | null;
+  canConfigure?: boolean;
+  /** READY | NOT_CONFIGURED | OUTDATED (spec §5.1, digabung dari official-templates) */
+  setupStatus?: string | null;
+  requiresOrder?: boolean;
 }
 
 export interface TemplateVariable {
