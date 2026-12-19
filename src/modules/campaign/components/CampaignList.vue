@@ -3,16 +3,16 @@ import { campaignChip } from '~/modules/campaign/utils/statusColor'
 import { formatDateTime } from '~/functions/moment'
 import eyeOutline from 'icons/EyeOutline.vue'
 import plus from 'icons/Plus.vue'
+import { createButtonState, listTemplateInfo } from '~/modules/campaign/utils/everproBlast'
 
 const router = useRouter()
 const authStore = useAuthStore()
 const campaignStore = useCampaignStore()
 const responsiveStore = useResponsiveStore()
-// Blast belum didukung untuk provider EVERPRO (spec §6.9)
-const blastDisabled = computed(
-  () => authStore.user.activeWorkspace?.whatsappProvider === 'EVERPRO'
-)
-const blastDisabledHint = 'Blast belum tersedia untuk provider ini'
+// Tombol Buat Campaign: EVERPRO aktif bila punya kanal (R7); GOWA tidak berubah
+const createState = computed(() => createButtonState(authStore.user.activeWorkspace))
+const blastDisabled = computed(() => createState.value.disabled)
+const blastDisabledHint = computed(() => createState.value.hint)
 
 const columns = [
   { label: 'Nama Campaign', fieldName: 'name', isSortable: false, class: 'text-align-center' },
@@ -118,6 +118,24 @@ onMounted(() => {
             :with-message="false"
             placeholder="Filter Status"
             @select="onFilterStatus($event)" />
+        </div>
+      </div>
+    </template>
+    <template #name="props">
+      <div>
+        <span>{{ props.row.name }}</span>
+        <div
+          v-if="listTemplateInfo(props.row)"
+          class="d-flex align-items-center gap-8 flex-wrap-wrap justify-content-center m-4-top"
+          data-test="everpro-campaign-info">
+          <ChipCustom text="Everpro" type="info" />
+          <span v-if="listTemplateInfo(props.row)!.templateName" class="secondary-color" style="font-size: 12px;">
+            {{ listTemplateInfo(props.row)!.templateName }}
+          </span>
+          <ChipCustom
+            v-if="listTemplateInfo(props.row)!.category"
+            :text="listTemplateInfo(props.row)!.category!.text"
+            :type="listTemplateInfo(props.row)!.category!.type" />
         </div>
       </div>
     </template>

@@ -2,6 +2,7 @@
 import { campaignChip } from '~/modules/campaign/utils/statusColor'
 import type { CampaignDetail } from '~/modules/campaign/types'
 import downloadOutline from 'icons/DownloadOutline.vue'
+import { retryNeedsAmbiguousConfirm, AMBIGUOUS_CONFIRM_TEXT } from '~/modules/campaign/utils/everproBlast'
 
 const props = defineProps<{ campaign: CampaignDetail }>()
 const emit = defineEmits<{ (e: 'changed'): void }>()
@@ -96,7 +97,11 @@ const onDownloadReport = () => {
     :variable="campaign.name"
     :visible="modal === 'retry'"
     :loading="loading"
-    :show-tooltip="true"
+    :show-tooltip="!retryNeedsAmbiguousConfirm(campaign.provider)"
     @close-modal="modal = null"
-    @on-action="onConfirmRetry" />
+    @on-action="onConfirmRetry">
+    <template #tooltip>
+      <span data-test="ambiguous-confirm">{{ AMBIGUOUS_CONFIRM_TEXT }}</span>
+    </template>
+  </ConfirmModal>
 </template>

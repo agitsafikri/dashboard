@@ -2,6 +2,9 @@ import type {
   CampaignListItem, CampaignDetail, CampaignProgress, RecipientItem,
   WizardDraft, CreateCampaignPayload, ImportStatus, MessageStatus,
 } from '../types'
+import type { OfficialTemplate } from '../utils/everproBlast'
+import { buildCreatePayload, blastErrorText } from '../utils/everproBlast'
+import { everproErrorCode, everproErrorExtra } from '~/modules/pengaturan/whatsapp-everpro/errors'
 
 const alertStore = useAlertStore()
 
@@ -16,6 +19,7 @@ export const initDraft = (): WizardDraft => ({
   templateId: null,
   content: '',
   mediaLink: null,
+  everproTemplateId: null,
 })
 
 function saveBlob(blob: Blob, filename: string) {
@@ -40,6 +44,9 @@ export const useCampaignStore = defineStore('campaignStore', {
     draft: initDraft(),
     importStatus: '' as ImportStatus | '',
     templateOptions: [] as { name: string; value: string }[],
+    officialTemplates: [] as OfficialTemplate[],
+    officialLoaded: false,
+    createError: '',
     detail: null as CampaignDetail | null,
     progress: null as CampaignProgress | null,
     loadingDetail: false,
@@ -125,25 +132,44 @@ export const useCampaignStore = defineStore('campaignStore', {
       }
     },
 
-    async createCampaign(): Promise<string | null> {
-      this.actionLoading = true
+
+    async fetchOfficialTemplates(): Promise<OfficialTemplate[]> {
+      this.officialLoaded = false
       try {
-        const payload: CreateCampaignPayload = {
-          importId: this.draft.importId!,
-          name: this.draft.name,
-          targetType: this.draft.targetType,
-          messageSource: this.draft.messageSource,
-          templateId: this.draft.messageSource === 'TEMPLATE' ? this.draft.templateId : null,
-          content: this.draft.messageSource === 'CUSTOM' ? this.draft.content : null,
-          mediaLink: this.draft.mediaLink,
-          deviceId: null,
-          config: null,
-        }
+        const response: any = await getData('api_url', '/blast/campaign/official-templates', { workspaceId: this.workspaceId })
+        const d = response.data.data
+        this.officialTemplates = Array.isArray(d) ? d : (d?.content ?? [])
+      } catch (err: any) {
+        this.officialTemplates = []
+        alertStore.setAlert(blastErrorText(everproErrorCode(err), everproErrorExtra(err)) || err.response?.data?.message || 'Jaringan Bermasalah', 'danger')
+      } finally {
+        this.officialLoaded = true
+      }
+      return this.officialTemplates
+    },
+
+    async fetchReview(id: string): Promise<any> {
+      try {
+        const response: any = await getData('api_url', `/blast/campaign/${id}/review`, { workspaceId: this.workspaceId })
+        return response.data.data
+      } catch {
+        return null
+      }
+    },
+
+    async createCampaign(acknowledgeCost = false): Promise<string | null> {
+      this.actionLoading = true
+      this.createError = ''
+      try {
+        const provider = useAuthStore().user.activeWorkspace?.whatsappProvider
+        const payload = buildCreatePayload(provider, this.draft, acknowledgeCost) as CreateCampaignPayload
         const response: any = await postData('api_url', `/blast/campaign?workspaceId=${this.workspaceId}`, payload)
         alertStore.setAlert('Campaign dibuat', 'success')
         return response.data.data.campaignId as string
       } catch (err: any) {
-        alertStore.setAlert(err.response?.data?.message || 'Jaringan Bermasalah', 'danger')
+        const text = blastErrorText(everproErrorCode(err), everproErrorExtra(err))
+        this.createError = text ?? ''
+        alertStore.setAlert(text || err.response?.data?.message || 'Jaringan Bermasalah', 'danger')
         return null
       } finally {
         this.actionLoading = false
@@ -203,7 +229,10 @@ export const useCampaignStore = defineStore('campaignStore', {
       try {
         const response: any = await getData('api_url', `/blast/campaign/${id}/progress`, { workspaceId: this.workspaceId })
         this.progress = response.data.data
-        if (this.detail) this.detail.status = this.progress!.status
+        if (this.detail) {
+          this.detail.status = this.progress!.status
+          this.detail.pauseReason = this.progress!.pauseReason ?? null
+        }
         return this.progress
       } catch {
         return null
@@ -261,6 +290,7 @@ export const useCampaignStore = defineStore('campaignStore', {
 
     resetDraft() {
       this.draft = initDraft()
+      this.createError = ''
       this.importStatus = ''
     },
   },

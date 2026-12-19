@@ -1,7 +1,7 @@
 export type CampaignStatus = 'DRAFT' | 'QUEUED' | 'RUNNING' | 'PAUSED' | 'FINISHED' | 'CANCELLED' | 'FAILED'
 export type MessageStatus = 'WAITING' | 'SENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'REPLIED' | 'FAILED' | 'SKIPPED'
 export type TargetType = 'ALL_VALID' | 'EXISTING_ONLY' | 'NEW_ONLY'
-export type MessageSource = 'TEMPLATE' | 'CUSTOM'
+export type MessageSource = 'TEMPLATE' | 'CUSTOM' | 'OFFICIAL'
 export type ImportStatus = 'UPLOADED' | 'ANALYZING' | 'ANALYZED' | 'CONSUMED' | 'FAILED'
 export type ContactCategory = 'EXISTING' | 'NEW' | 'INVALID' | 'DUPLICATE'
 
@@ -29,6 +29,10 @@ export interface CampaignListItem {
   countFailed: number
   countReplied: number
   createdAt: string
+  provider?: string | null
+  templateName?: string | null
+  templateCategory?: string | null
+  pauseReason?: string | null
 }
 export interface CampaignProgress {
   status: CampaignStatus
@@ -40,6 +44,7 @@ export interface CampaignProgress {
   replied: number
   skipped: number
   percentage: number
+  pauseReason?: string | null
 }
 export interface CampaignDetail {
   id: string
@@ -54,6 +59,10 @@ export interface CampaignDetail {
   startedAt: string | null
   finishedAt: string | null
   progress: CampaignProgress
+  provider?: string | null
+  templateName?: string | null
+  templateCategory?: string | null
+  pauseReason?: string | null
 }
 export interface RecipientItem {
   id: number
@@ -75,6 +84,8 @@ export interface CreateCampaignPayload {
   content?: string | null
   mediaLink?: string | null
   deviceId?: string | null
+  everproTemplateId?: string | null
+  acknowledgeCost?: boolean
   config?: null
 }
 export interface WizardDraft {
@@ -88,6 +99,7 @@ export interface WizardDraft {
   templateId: string | null
   content: string
   mediaLink: string | null
+  everproTemplateId: string | null
 }
 export interface Paged<T> {
   content: T[]
